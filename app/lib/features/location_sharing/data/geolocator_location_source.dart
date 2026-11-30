@@ -1,4 +1,5 @@
 import 'package:geolocator/geolocator.dart';
+import 'package:permission_handler/permission_handler.dart' show Permission, PermissionActions;
 
 import '../domain/driver_position.dart';
 import '../domain/location_source.dart';
@@ -13,11 +14,15 @@ class GeolocatorLocationSource implements LocationSource {
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
     }
-    return switch (permission) {
+    final access = switch (permission) {
       LocationPermission.always || LocationPermission.whileInUse => LocationAccess.granted,
       LocationPermission.deniedForever => LocationAccess.deniedForever,
       _ => LocationAccess.denied,
     };
+    // Android 13+ hides the foreground notification without this. Sharing
+    // works either way, so the answer doesn't matter. Below 13 it's a no-op.
+    if (access == LocationAccess.granted) await Permission.notification.request();
+    return access;
   }
 
   @override

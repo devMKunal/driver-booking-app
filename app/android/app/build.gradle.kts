@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.devmkunal.driver_booking"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37 // a plugin needs 37; Flutter's default is still 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
