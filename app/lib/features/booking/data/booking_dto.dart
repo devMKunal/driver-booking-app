@@ -10,6 +10,7 @@ Map<String, Object?> bookingRequestToJson(BookingRequest r) => {
   'pickup': _placeToJson(r.pickup),
   'drop': _placeToJson(r.drop),
   'pickupAt': r.pickupAt.millisecondsSinceEpoch,
+  'requestId': r.requestId,
 };
 
 BookingConfirmation bookingConfirmationFromJson(Object? raw) {

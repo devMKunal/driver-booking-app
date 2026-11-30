@@ -40,6 +40,15 @@ export interface BookingDoc {
   completedAt?: Timestamp;
 }
 
+// One per createBooking requestId, so a retry finds the booking the first
+// call made instead of making another. Only the functions touch it.
+export interface BookingRequestDoc {
+  bookingId: string;
+  trackingToken: string;
+  guestPhone: string;
+  createdAt: Timestamp;
+}
+
 export interface LocationDoc {
   driverId: string;
   lat: number;
@@ -73,6 +82,7 @@ export interface TrackingDoc {
 export const driversCol = db.collection("drivers") as CollectionReference<DriverDoc>;
 export const bookingsCol = db.collection("bookings") as CollectionReference<BookingDoc>;
 export const trackingCol = db.collection("tracking") as CollectionReference<TrackingDoc>;
+export const bookingRequestsCol = db.collection("bookingRequests") as CollectionReference<BookingRequestDoc>;
 
 export function locationsCol(bookingId: string): CollectionReference<LocationDoc> {
   return bookingsCol.doc(bookingId).collection("locations") as CollectionReference<LocationDoc>;

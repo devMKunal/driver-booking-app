@@ -110,6 +110,73 @@ describe("callables against the emulator", { skip: !useEmulator && "emulator not
     });
   });
 
+  test("a retry with the same request id gets the first booking back, not a second one", async () => {
+    await addDriver("d1", "+919999900001");
+    await addDriver("d2", "+919999900002");
+    const input = { ...bookingInput(), requestId: "retry_req_0123456789ab" };
+
+    const first = await m.createBookingHandler(asGuest(input));
+    const retry = await m.createBookingHandler(asGuest(input));
+
+    assert.equal(retry.bookingId, first.bookingId);
+    assert.equal(retry.trackingToken, first.trackingToken);
+    assert.equal(retry.reference, first.reference);
+    assert.deepEqual(retry.driver, first.driver);
+    assert.equal((await m.bookingsCol.get()).size, 1);
+    const other = first.driver?.phone === "+919999900001" ? "d2" : "d1";
+    assert.equal((await driverOf(other)).isAvailable, true);
+  });
+
+  test("two calls racing with the same request id still make one booking", async () => {
+    await addDriver("d1", "+919999900001");
+    await addDriver("d2", "+919999900002");
+    const input = { ...bookingInput(), requestId: "race_req_0123456789abc" };
+
+    const [a, b] = await Promise.all([
+      m.createBookingHandler(asGuest(input)),
+      m.createBookingHandler(asGuest(input)),
+    ]);
+
+    assert.equal(a.bookingId, b.bookingId);
+    assert.equal((await m.bookingsCol.get()).size, 1);
+  });
+
+  test("a replay returns the booking's current status", async () => {
+    await addDriver("d1", "+919999900001");
+    const input = { ...bookingInput(), requestId: "status_req_0123456789a" };
+    const first = await m.createBookingHandler(asGuest(input));
+    await moveTo("d1", first.bookingId, "on_the_way");
+
+    const retry = await m.createBookingHandler(asGuest(input));
+    assert.equal(retry.status, "on_the_way");
+  });
+
+  test("different request ids are different bookings", async () => {
+    await addDriver("d1", "+919999900001");
+    await addDriver("d2", "+919999900002");
+    const a = await m.createBookingHandler(asGuest({ ...bookingInput(), requestId: "first_req_0123456789ab" }));
+    const b = await m.createBookingHandler(asGuest({ ...bookingInput(), requestId: "other_req_0123456789ab" }));
+    assert.notEqual(a.bookingId, b.bookingId);
+  });
+
+  test("a request id can't be reused to read someone else's booking", async () => {
+    await addDriver("d1", "+919999900001");
+    const requestId = "steal_req_0123456789ab";
+    await m.createBookingHandler(asGuest({ ...bookingInput(), requestId }));
+    await expectCode(
+      m.createBookingHandler(asGuest({ ...bookingInput(), guestPhone: "9123456789", requestId })),
+      "already-exists",
+    );
+  });
+
+  test("a malformed request id is a field error", async () => {
+    await assert.rejects(m.createBookingHandler(asGuest({ ...bookingInput(), requestId: "abc" })), (err: any) => {
+      assert.equal(err.code, "invalid-argument");
+      assert.ok(err.details.fields.requestId);
+      return true;
+    });
+  });
+
   test("driver moves the trip through every status and location stops after complete", async () => {
     await addDriver("d1", "+919999900001");
     const { bookingId, trackingToken } = await m.createBookingHandler(asGuest(bookingInput()));

@@ -97,6 +97,18 @@ export function validateBookingInput(raw: unknown, now: Date = new Date()): Vali
   };
 }
 
+// The app makes one random id per booking attempt and sends the same one on
+// every retry. Long enough that it can't be guessed, because a replay hands
+// back the tracking token.
+const REQUEST_ID = /^[A-Za-z0-9_-]{16,64}$/;
+
+// undefined means the caller didn't send one (older app build), null means
+// it sent something unusable.
+export function parseRequestId(raw: unknown): string | null | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  return typeof raw === "string" && REQUEST_ID.test(raw) ? raw : null;
+}
+
 export function parseCoordinates(raw: unknown): { lat: number; lng: number; accuracy: number | null } | null {
   if (typeof raw !== "object" || raw === null) return null;
   const { lat, lng, accuracy } = raw as Record<string, unknown>;

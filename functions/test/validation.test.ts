@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeIndianMobile, validateBookingInput } from "../src/domain/validation";
+import { normalizeIndianMobile, parseRequestId, validateBookingInput } from "../src/domain/validation";
 
 const now = new Date("2026-12-01T10:00:00Z");
 
@@ -55,4 +55,14 @@ test("indian mobile numbers", () => {
   assert.equal(normalizeIndianMobile("5876543210"), null);
   assert.equal(normalizeIndianMobile("98765"), null);
   assert.equal(normalizeIndianMobile(9876543210), null);
+});
+
+test("request id is optional but has to look random when sent", () => {
+  assert.equal(parseRequestId(undefined), undefined);
+  assert.equal(parseRequestId(null), undefined);
+  assert.equal(parseRequestId("Zk3_q9-LmP2xYt7wRb4sVa"), "Zk3_q9-LmP2xYt7wRb4sVa");
+  assert.equal(parseRequestId("short"), null);
+  assert.equal(parseRequestId("has spaces in it but long"), null);
+  assert.equal(parseRequestId("x".repeat(65)), null);
+  assert.equal(parseRequestId(12345678901234567), null);
 });

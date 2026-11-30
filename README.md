@@ -219,9 +219,12 @@ Four callables, all in `asia-south1`, called with `FirebaseFunctions.instanceFor
   "guestPhone": "9876543210",
   "pickup": { "lat": 18.5204, "lng": 73.8567, "label": "Pune Station" },
   "drop":   { "lat": 18.5793, "lng": 73.9089, "label": "Pune Airport" },
-  "pickupAt": 1796117400000
+  "pickupAt": 1796117400000,
+  "requestId": "Zk3_q9-LmP2xYt7wRb4sVa"
 }
 ```
+
+`requestId` is a random id the app makes per booking attempt. If a call with the same id already made a booking, you get that booking back instead of a new one. Optional, so old builds still work.
 
 Returns `{ bookingId, reference, trackingToken, status, pickupAt, driver }`. `status` is `driver_assigned` with `driver: { name, phone, vehicleNumber }` when someone was free, otherwise `requested` with `driver: null`. Bad input fails with `invalid-argument` and `details.fields` (field name to message), and the form shows each one under its field. `pickupAt` is epoch millis.
 
@@ -282,6 +285,7 @@ The gaps I found when I read the brief closely, and what I did about each:
 | Guest loses the token | Copy and Share on the tracking screen, last token saved on the phone, "My last booking" on the start screen |
 | Stale location | "Updated X s ago" under the map. After 30 s with no update it turns orange and the marker goes grey |
 | Tracking before start / after completion | Before On the way: pickup and drop pins only. Completed: marker hidden, completed card instead of the driver card |
+| Booking retried after a timeout | The app keeps one random `requestId` per attempt and sends it again when Book is tapped after a failure. `createBooking` checks it inside the transaction and returns the booking it already made. Double taps and system back are blocked while the call is running |
 | Validation | Same rules in the form and in `createBooking`: required fields, 10 digit Indian mobile, both points set and at least 100 m apart, pickup time not in the past (5 min slack) and within 30 days |
 | Proof of every status change | `statusHistory` gets `{status, at}` on each change |
 | Time zones | Timestamps in UTC everywhere, local time only in the UI |
@@ -310,6 +314,7 @@ Things I decided not to build:
 Known issues:
 
 - **Editing `isAvailable` by hand.** While testing I flipped a busy driver back to available in the console and they got a second booking. The flag is only a shortcut now: `createBooking` checks that the driver really has no open booking before assigning, skips them if they do and sets the flag back to busy (with a warning in the logs). Completing a trip also won't free a driver who still holds another one. There's an emulator test for both. Editing other fields by hand (status, driverId) can still confuse things, I didn't try to guard against that.
+- **Double booking on retry.** Found this while writing the test plan: if `createBooking` timed out on the phone but went through on the server, tapping Book again made a second booking and took the second driver. Fixed with the `requestId` above, there are emulator tests for a plain retry and for two calls racing. It only holds while the form is unchanged, editing any field counts as a new booking. The id also lives in memory only, so killing the app mid-call and booking again can still make a second one. `bookingRequests` docs are never cleaned up, a TTL policy on `createdAt` would handle that.
 - **Swiping the app away mid-trip stops sharing** until the driver opens it again. The guest sees the stale warning after 30 s. A proper background service would fix it, I went with resume-on-launch.
 - **compileSdk 37.** `android/app/build.gradle.kts` has `compileSdk = 37` because permission_handler needed it. The Flutter template default was lower.
 - **Map tiles need internet.** When OSM tiles fail, both maps show a small "Map didn't load" banner with Retry. The pins and the rest of the screen still work, but there's no offline tile cache.

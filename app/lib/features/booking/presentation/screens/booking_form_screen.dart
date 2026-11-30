@@ -75,78 +75,87 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
     return BlocListener<BookingBloc, BookingState>(
       listenWhen: (prev, next) => prev.submitStatus != next.submitStatus,
       listener: _onStateChange,
-      child: Scaffold(
-        appBar: AppBar(title: const Text('Book a driver')),
-        body: BlocBuilder<BookingBloc, BookingState>(
-          builder: (context, state) {
-            final bloc = context.read<BookingBloc>();
-            return AbsorbPointer(
-              absorbing: state.isSubmitting,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  TextField(
-                    controller: _name,
-                    onChanged: (value) => bloc.add(BookingNameChanged(value)),
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.next,
-                    decoration: InputDecoration(
-                      labelText: 'Your name',
-                      prefixIcon: const Icon(Icons.person_outline),
-                      errorText: state.errorFor(BookingField.guestName),
-                    ),
+      // AbsorbPointer below doesn't stop system back. Leaving mid-call loses
+      // the reply, and with it the tracking token of a booking that was made.
+      child: BlocSelector<BookingBloc, BookingState, bool>(
+        selector: (state) => state.isSubmitting,
+        builder: (context, submitting) => PopScope(canPop: !submitting, child: _form()),
+      ),
+    );
+  }
+
+  Widget _form() {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Book a driver')),
+      body: BlocBuilder<BookingBloc, BookingState>(
+        builder: (context, state) {
+          final bloc = context.read<BookingBloc>();
+          return AbsorbPointer(
+            absorbing: state.isSubmitting,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                TextField(
+                  controller: _name,
+                  onChanged: (value) => bloc.add(BookingNameChanged(value)),
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  decoration: InputDecoration(
+                    labelText: 'Your name',
+                    prefixIcon: const Icon(Icons.person_outline),
+                    errorText: state.errorFor(BookingField.guestName),
                   ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _phone,
-                    onChanged: (value) => bloc.add(BookingPhoneChanged(value)),
-                    keyboardType: TextInputType.phone,
-                    decoration: InputDecoration(
-                      labelText: 'Mobile number',
-                      prefixIcon: const Icon(Icons.phone_outlined),
-                      prefixText: '+91 ',
-                      errorText: state.errorFor(BookingField.guestPhone),
-                    ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _phone,
+                  onChanged: (value) => bloc.add(BookingPhoneChanged(value)),
+                  keyboardType: TextInputType.phone,
+                  decoration: InputDecoration(
+                    labelText: 'Mobile number',
+                    prefixIcon: const Icon(Icons.phone_outlined),
+                    prefixText: '+91 ',
+                    errorText: state.errorFor(BookingField.guestPhone),
                   ),
-                  const SizedBox(height: 16),
-                  _PickerField(
-                    label: 'Pickup',
-                    icon: Icons.trip_origin,
-                    value: state.pickup?.label,
-                    placeholder: 'Choose on map',
-                    error: state.errorFor(BookingField.pickup),
-                    onTap: () => _pickPlace(PlaceKind.pickup),
-                  ),
-                  const SizedBox(height: 16),
-                  _PickerField(
-                    label: 'Drop',
-                    icon: Icons.place_outlined,
-                    value: state.drop?.label,
-                    placeholder: 'Choose on map',
-                    error: state.errorFor(BookingField.drop),
-                    onTap: () => _pickPlace(PlaceKind.drop),
-                  ),
-                  const SizedBox(height: 16),
-                  _PickerField(
-                    label: 'Pickup date and time',
-                    icon: Icons.schedule,
-                    value: state.pickupAt == null ? null : formatDateTime(state.pickupAt!),
-                    placeholder: 'Choose date and time',
-                    error: state.errorFor(BookingField.pickupAt),
-                    onTap: _pickDateTime,
-                  ),
-                  const SizedBox(height: 32),
-                  FilledButton(
-                    onPressed: state.isSubmitting ? null : () => bloc.add(const BookingSubmitted()),
-                    child: state.isSubmitting
-                        ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
-                        : const Text('Book driver'),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
+                ),
+                const SizedBox(height: 16),
+                _PickerField(
+                  label: 'Pickup',
+                  icon: Icons.trip_origin,
+                  value: state.pickup?.label,
+                  placeholder: 'Choose on map',
+                  error: state.errorFor(BookingField.pickup),
+                  onTap: () => _pickPlace(PlaceKind.pickup),
+                ),
+                const SizedBox(height: 16),
+                _PickerField(
+                  label: 'Drop',
+                  icon: Icons.place_outlined,
+                  value: state.drop?.label,
+                  placeholder: 'Choose on map',
+                  error: state.errorFor(BookingField.drop),
+                  onTap: () => _pickPlace(PlaceKind.drop),
+                ),
+                const SizedBox(height: 16),
+                _PickerField(
+                  label: 'Pickup date and time',
+                  icon: Icons.schedule,
+                  value: state.pickupAt == null ? null : formatDateTime(state.pickupAt!),
+                  placeholder: 'Choose date and time',
+                  error: state.errorFor(BookingField.pickupAt),
+                  onTap: _pickDateTime,
+                ),
+                const SizedBox(height: 32),
+                FilledButton(
+                  onPressed: state.isSubmitting ? null : () => bloc.add(const BookingSubmitted()),
+                  child: state.isSubmitting
+                      ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
+                      : const Text('Book driver'),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

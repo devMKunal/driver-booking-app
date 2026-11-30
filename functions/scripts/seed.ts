@@ -1,6 +1,6 @@
 import "./env";
 import { Timestamp } from "firebase-admin/firestore";
-import { bookingsCol, db, driversCol, trackingCol } from "../src/data/firestore";
+import { bookingRequestsCol, bookingsCol, db, driversCol, trackingCol } from "../src/data/firestore";
 import { NewDriver, createDriver } from "./drivers";
 
 // These match the test phone numbers set up in Firebase Auth (OTP 123456).
@@ -16,7 +16,8 @@ async function main() {
     // recursiveDelete also removes the locations subcollections
     await db.recursiveDelete(bookingsCol);
     await db.recursiveDelete(trackingCol);
-    console.log("deleted all bookings and tracking docs");
+    await db.recursiveDelete(bookingRequestsCol);
+    console.log("deleted all bookings, tracking docs and booking requests");
   }
 
   for (const d of SEED_DRIVERS) {

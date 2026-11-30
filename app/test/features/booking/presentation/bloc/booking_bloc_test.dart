@@ -25,16 +25,24 @@ void main() {
   );
 
   late MockBookingRepository repository;
+  var idSeq = 0;
 
   setUpAll(() {
     registerFallbackValue(
-      BookingRequest(guestName: 'x', guestPhone: 'x', pickup: pickup, drop: drop, pickupAt: pickupAt),
+      BookingRequest(guestName: 'x', guestPhone: 'x', pickup: pickup, drop: drop, pickupAt: pickupAt, requestId: 'x'),
     );
   });
 
-  setUp(() => repository = MockBookingRepository());
+  setUp(() {
+    repository = MockBookingRepository();
+    idSeq = 0;
+  });
 
-  BookingBloc build() => BookingBloc(repository, BookingValidator(clock: () => now));
+  BookingBloc build() =>
+      BookingBloc(repository, BookingValidator(clock: () => now), newRequestId: () => 'req_${++idSeq}');
+
+  List<String> sentRequestIds() =>
+      verify(() => repository.create(captureAny())).captured.cast<BookingRequest>().map((r) => r.requestId).toList();
 
   void fillValidForm(BookingBloc bloc) {
     bloc
@@ -109,4 +117,64 @@ void main() {
       expect(bloc.state.name, 'Priya');
     },
   );
+
+  blocTest<BookingBloc, BookingState>(
+    'Book again after a timeout sends the same request id',
+    build: build,
+    setUp: () {
+      var calls = 0;
+      when(() => repository.create(any()))
+          .thenAnswer((_) async => ++calls == 1 ? const Err(NetworkFailure()) : const Ok(confirmation));
+    },
+    act: (bloc) async {
+      fillValidForm(bloc);
+      bloc.add(const BookingSubmitted());
+      await Future<void>.delayed(Duration.zero);
+      bloc.add(const BookingSubmitted());
+    },
+    verify: (bloc) {
+      expect(sentRequestIds(), ['req_1', 'req_1']);
+      expect(bloc.state.submitStatus, SubmitStatus.success);
+    },
+  );
+
+  blocTest<BookingBloc, BookingState>(
+    'changing the form after a failure starts a new request id',
+    build: build,
+    setUp: () => when(() => repository.create(any())).thenAnswer((_) async => const Err(NetworkFailure())),
+    act: (bloc) async {
+      fillValidForm(bloc);
+      bloc.add(const BookingSubmitted());
+      await Future<void>.delayed(Duration.zero);
+      bloc
+        ..add(const BookingNameChanged('Priya Shah'))
+        ..add(const BookingSubmitted());
+    },
+    verify: (_) => expect(sentRequestIds(), ['req_1', 'req_2']),
+  );
+
+  blocTest<BookingBloc, BookingState>(
+    'a second tap while the call is in flight is ignored',
+    build: build,
+    setUp: () => when(() => repository.create(any())).thenAnswer((_) async {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      return const Ok(confirmation);
+    }),
+    act: (bloc) async {
+      fillValidForm(bloc);
+      bloc
+        ..add(const BookingSubmitted())
+        ..add(const BookingSubmitted());
+    },
+    wait: const Duration(milliseconds: 100),
+    verify: (_) => verify(() => repository.create(any())).called(1),
+  );
+
+  test('the default request id is something the server accepts', () {
+    final ids = List.generate(50, (_) => BookingBloc.randomRequestId());
+    for (final id in ids) {
+      expect(id, matches(RegExp(r'^[A-Za-z0-9_-]{16,64}$')));
+    }
+    expect(ids.toSet(), hasLength(50));
+  });
 }

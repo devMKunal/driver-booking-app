@@ -14,9 +14,12 @@ Called with `FirebaseFunctions.instanceFor(region: 'asia-south1').httpsCallable(
   "guestPhone": "9876543210",
   "pickup": { "lat": 18.5204, "lng": 73.8567, "label": "Pune Station" },
   "drop":   { "lat": 18.5793, "lng": 73.9089, "label": "Pune Airport" },
-  "pickupAt": 1796117400000
+  "pickupAt": 1796117400000,
+  "requestId": "Zk3_q9-LmP2xYt7wRb4sVa"
 }
 ```
+
+`requestId` is optional, 16 to 64 url-safe chars. The app makes one per booking attempt and reuses it when the guest taps Book again after a failure. If a booking was already made for that id, createBooking returns it (with its current status) instead of making another. The check runs inside the transaction, so two calls racing with the same id still end up with one booking. Reusing an id with a different phone number fails with `already-exists`, so an id can't be used to fish for someone else's tracking token.
 
 `pickupAt` is epoch millis. Phone can be 10 digits, or with +91 / 91 / 0 in front; it's stored as `+91XXXXXXXXXX`.
 
@@ -53,6 +56,7 @@ Returns `{ bookingId, status, changed, nextBookingId }`.
 | `drivers/{id}` | name, phone (E.164), vehicleNumber, isAvailable, freeSince, authUid, createdAt, updatedAt | that driver |
 | `bookings/{id}` | reference, trackingToken, guestName, guestPhone, pickup, drop, pickupAt, status, statusHistory [{status, at}], driverId, createdAt, updatedAt, completedAt | the assigned driver |
 | `bookings/{id}/locations/{auto}` | driverId, lat, lng, accuracy, recordedAt | the assigned driver |
+| `bookingRequests/{requestId}` | bookingId, trackingToken, guestPhone, createdAt | nobody |
 | `tracking/{token}` | bookingId, reference, status, pickup, drop, pickupAt, driver {name, phone, vehicleNumber} or null, lastLocation {lat, lng} or null, lastUpdatedAt, updatedAt | anyone with the token, `get` only |
 
 All times are Firestore Timestamps (UTC).
@@ -75,7 +79,7 @@ Both read the project from `--project`, then `GCLOUD_PROJECT`, then `.firebaserc
 
 ```
 npm run seed                 # 2 drivers matching the Auth test numbers
-npm run seed -- --reset      # also deletes all bookings and tracking docs, frees drivers
+npm run seed -- --reset      # also deletes all bookings, tracking and booking request docs, frees drivers
 npm run add-driver -- --name "Asha Rao" --phone 9876543210 --vehicle "KA01 MX 4321"
 ```
 

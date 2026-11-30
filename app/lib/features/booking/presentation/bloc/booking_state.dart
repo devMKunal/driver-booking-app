@@ -14,6 +14,7 @@ class BookingState extends Equatable {
     this.submitStatus = SubmitStatus.idle,
     this.submitError,
     this.confirmation,
+    this.requestId,
   });
 
   final String name;
@@ -32,6 +33,10 @@ class BookingState extends Equatable {
   final String? submitError;
   final BookingConfirmation? confirmation;
 
+  /// Set on the first submit and reused when Book is tapped again after a
+  /// failure. Cleared when the form changes, since that's a new booking.
+  final String? requestId;
+
   bool get isSubmitting => submitStatus == SubmitStatus.submitting;
 
   String? errorFor(BookingField field) => showErrors ? errors[field] : null;
@@ -47,6 +52,7 @@ class BookingState extends Equatable {
     SubmitStatus? submitStatus,
     String? Function()? submitError,
     BookingConfirmation? confirmation,
+    String? Function()? requestId,
   }) {
     return BookingState(
       name: name ?? this.name,
@@ -59,6 +65,7 @@ class BookingState extends Equatable {
       submitStatus: submitStatus ?? this.submitStatus,
       submitError: submitError != null ? submitError() : this.submitError,
       confirmation: confirmation ?? this.confirmation,
+      requestId: requestId != null ? requestId() : this.requestId,
     );
   }
 
@@ -74,5 +81,6 @@ class BookingState extends Equatable {
     submitStatus,
     submitError,
     confirmation,
+    requestId,
   ];
 }

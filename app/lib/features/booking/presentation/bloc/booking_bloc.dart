@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -13,7 +16,9 @@ part 'booking_event.dart';
 part 'booking_state.dart';
 
 class BookingBloc extends Bloc<BookingEvent, BookingState> {
-  BookingBloc(this._repository, this._validator) : super(const BookingState()) {
+  BookingBloc(this._repository, this._validator, {String Function()? newRequestId})
+    : _newRequestId = newRequestId ?? randomRequestId,
+      super(const BookingState()) {
     on<BookingNameChanged>((event, emit) => _update(emit, state.copyWith(name: event.name)));
     on<BookingPhoneChanged>((event, emit) => _update(emit, state.copyWith(phone: event.phone)));
     on<BookingPickupChanged>((event, emit) => _update(emit, state.copyWith(pickup: event.place)));
@@ -24,6 +29,14 @@ class BookingBloc extends Bloc<BookingEvent, BookingState> {
 
   final BookingRepository _repository;
   final BookingValidator _validator;
+  final String Function() _newRequestId;
+
+  static final _random = Random.secure();
+
+  // 16 random bytes, 22 url-safe chars. The server only accepts ids it can't
+  // guess, because a replay returns the tracking token.
+  static String randomRequestId() =>
+      base64UrlEncode(List<int>.generate(16, (_) => _random.nextInt(256))).replaceAll('=', '');
 
   Future<void> _onSubmitted(BookingSubmitted event, Emitter<BookingState> emit) async {
     // A double tap would otherwise create two bookings.
@@ -35,7 +48,10 @@ class BookingBloc extends Bloc<BookingEvent, BookingState> {
       return;
     }
 
-    emit(state.copyWith(submitStatus: SubmitStatus.submitting, submitError: () => null));
+    // A timeout doesn't mean the booking wasn't made, so a retry of the same
+    // form sends the same id and the server hands back the first booking.
+    final requestId = state.requestId ?? _newRequestId();
+    emit(state.copyWith(submitStatus: SubmitStatus.submitting, submitError: () => null, requestId: () => requestId));
 
     final request = BookingRequest(
       guestName: state.name.trim(),
@@ -43,6 +59,7 @@ class BookingBloc extends Bloc<BookingEvent, BookingState> {
       pickup: state.pickup!,
       drop: state.drop!,
       pickupAt: state.pickupAt!,
+      requestId: requestId,
     );
 
     switch (await _repository.create(request)) {
@@ -64,7 +81,14 @@ class BookingBloc extends Bloc<BookingEvent, BookingState> {
   }
 
   void _update(Emitter<BookingState> emit, BookingState next) {
-    emit(next.copyWith(errors: _validate(next), submitStatus: SubmitStatus.idle, submitError: () => null));
+    emit(
+      next.copyWith(
+        errors: _validate(next),
+        submitStatus: SubmitStatus.idle,
+        submitError: () => null,
+        requestId: () => null,
+      ),
+    );
   }
 
   Map<BookingField, String> _validate(BookingState s) =>
