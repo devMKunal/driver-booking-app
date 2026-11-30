@@ -313,6 +313,7 @@ Known issues:
 - **Swiping the app away mid-trip stops sharing** until the driver opens it again. The guest sees the stale warning after 30 s. A proper background service would fix it, I went with resume-on-launch.
 - **compileSdk 37.** `android/app/build.gradle.kts` has `compileSdk = 37` because permission_handler needed it. The Flutter template default was lower.
 - **Map tiles need internet.** When OSM tiles fail, both maps show a small "Map didn't load" banner with Retry. The pins and the rest of the screen still work, but there's no offline tile cache.
+- **Offline with nothing cached**, Firestore doesn't fail, it just never answers. I found this by clearing app data and opening a token with the network off: the loader spun forever. Now the tracking screen and My Trips give up after 10 s with "Can't reach the server" and a retry, but they keep listening, so the data shows up by itself when the network is back. An empty list from the cache is also ignored on My Trips, so a driver offline doesn't see "No trips yet" by mistake.
 - The phone clock and the server clock never match exactly, so "updated X s ago" can be off by a second or two. I clamp it at zero so it never says "-2 s".
 - Android only. I never ran it on iOS.
 

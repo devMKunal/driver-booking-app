@@ -4,3 +4,4 @@ firestore-debug.log
 ui-debug.log
 *.log
 .DS_Store
+upload-keystore.jks

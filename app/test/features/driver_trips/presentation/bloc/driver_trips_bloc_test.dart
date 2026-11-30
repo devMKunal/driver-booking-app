@@ -128,4 +128,19 @@ void main() {
     expect: () => <DriverTripsState>[],
     verify: (_) => verifyNever(() => repository.updateStatus(any(), any())),
   );
+
+  blocTest<DriverTripsBloc, DriverTripsState>(
+    'says the server is unreachable when the first snapshot never comes, then recovers',
+    build: () => DriverTripsBloc(repository, firstLoadTimeout: const Duration(milliseconds: 20)),
+    act: (bloc) async {
+      bloc.add(const DriverTripsWatchStarted(driverId));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      updates.add(Ok([trip('a', TripStatus.driverAssigned)]));
+    },
+    expect: () => [
+      const DriverTripsState(view: DriverTripsView.loading, driverId: driverId),
+      DriverTripsState(view: DriverTripsView.failure, driverId: driverId, message: const NetworkFailure().message),
+      DriverTripsState(view: DriverTripsView.ready, driverId: driverId, trips: [trip('a', TripStatus.driverAssigned)]),
+    ],
+  );
 }

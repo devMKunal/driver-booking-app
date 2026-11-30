@@ -36,3 +36,7 @@ final class _TrackingUpdated extends TrackingEvent {
 final class _TrackingTicked extends TrackingEvent {
   const _TrackingTicked();
 }
+
+final class _TrackingFirstLoadTimedOut extends TrackingEvent {
+  const _TrackingFirstLoadTimedOut();
+}

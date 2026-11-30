@@ -218,4 +218,44 @@ void main() {
       },
     );
   });
+
+  blocTest<TrackingBloc, TrackingState>(
+    'says the server is unreachable when nothing arrives, then recovers when the doc does',
+    build: () => TrackingBloc(
+      repository,
+      clock: () => now,
+      ticker: () => ticks.stream,
+      firstLoadTimeout: const Duration(milliseconds: 20),
+    ),
+    act: (bloc) async {
+      bloc.add(const TrackingStarted(token));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      updates.add(Ok(completed));
+    },
+    expect: () => [
+      const TrackingState(trackingToken: token),
+      TrackingState(view: TrackingView.failure, trackingToken: token, message: const NetworkFailure().message),
+      TrackingState(view: TrackingView.ready, trackingToken: token, trip: completed, now: start),
+    ],
+  );
+
+  blocTest<TrackingBloc, TrackingState>(
+    'no timeout error once the first doc is in',
+    build: () => TrackingBloc(
+      repository,
+      clock: () => now,
+      ticker: () => ticks.stream,
+      firstLoadTimeout: const Duration(milliseconds: 20),
+    ),
+    act: (bloc) async {
+      bloc.add(const TrackingStarted(token));
+      await settle();
+      updates.add(Ok(completed));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    },
+    expect: () => [
+      const TrackingState(trackingToken: token),
+      TrackingState(view: TrackingView.ready, trackingToken: token, trip: completed, now: start),
+    ],
+  );
 }

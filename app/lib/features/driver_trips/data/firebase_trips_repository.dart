@@ -21,7 +21,11 @@ class FirebaseTripsRepository implements TripsRepository {
     // The rules only allow this list query when it filters on your own driverId.
     final query = _firestore.collection('bookings').where('driverId', isEqualTo: driverId).orderBy('pickupAt');
     try {
-      await for (final snap in query.snapshots()) {
+      await for (final snap in query.snapshots(includeMetadataChanges: true)) {
+        // Offline with an empty cache this comes back as "no trips" straight
+        // away, which would show the empty state to a driver who has trips.
+        // Wait for the server instead; the bloc times out if it never answers.
+        if (snap.metadata.isFromCache && snap.docs.isEmpty) continue;
         try {
           yield Ok([for (final doc in snap.docs) driverTripFromDoc(doc.id, doc.data())]);
         } on FormatException {

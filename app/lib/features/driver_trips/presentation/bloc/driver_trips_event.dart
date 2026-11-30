@@ -40,3 +40,7 @@ final class _DriverTripsUpdated extends DriverTripsEvent {
   @override
   List<Object?> get props => [result];
 }
+
+final class _DriverTripsFirstLoadTimedOut extends DriverTripsEvent {
+  const _DriverTripsFirstLoadTimedOut();
+}
