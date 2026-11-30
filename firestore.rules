@@ -1,0 +1,42 @@
+rules_version = '2';
+
+// Clients never write. Every change goes through a callable in functions/,
+// which uses the admin SDK and skips these rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function driverId() {
+      return request.auth != null ? request.auth.token.get('driverId', null) : null;
+    }
+
+    match /drivers/{id} {
+      allow read: if driverId() == id;
+      allow write: if false;
+    }
+
+    // A list query only passes if it filters on driverId == my id, so a
+    // driver can never pull someone else's trips.
+    match /bookings/{bookingId} {
+      allow read: if driverId() != null && resource.data.driverId == driverId();
+      allow write: if false;
+
+      match /locations/{pointId} {
+        allow read: if driverId() != null
+          && get(/databases/$(database)/documents/bookings/$(bookingId)).data.driverId == driverId();
+        allow write: if false;
+      }
+    }
+
+    // No guest account: knowing the token is the permission. get only, so
+    // nobody can list the collection and scan tokens.
+    match /tracking/{token} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
