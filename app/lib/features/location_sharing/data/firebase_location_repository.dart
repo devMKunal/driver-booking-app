@@ -1,4 +1,5 @@
 import 'package:cloud_functions/cloud_functions.dart' hide Result;
+import 'package:flutter/foundation.dart';
 
 import '../../../core/error/failure.dart';
 import '../../../core/error/firebase_failures.dart';
@@ -25,10 +26,13 @@ class FirebaseLocationRepository implements LocationRepository {
         'lng': position.lng,
         if (position.accuracy != null) 'accuracy': position.accuracy,
       });
+      debugPrint('[location] sent ${position.lat}, ${position.lng} for $bookingId');
       return const Ok(null);
     } on FirebaseFunctionsException catch (e) {
+      debugPrint('[location] push failed: ${e.code} ${e.message}');
       return Err(failureFromFunctions(e));
-    } on Exception {
+    } on Exception catch (e) {
+      debugPrint('[location] push failed: $e');
       return const Err(NetworkFailure());
     }
   }

@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/error/failure.dart';
@@ -36,7 +37,11 @@ class FirebaseTrackingRepository implements TrackingRepository {
           yield const Err(NotFoundFailure('No booking found for this token.'));
           continue;
         }
-        yield Ok(trackedTripFromDoc(trackingToken, data));
+        final trip = trackedTripFromDoc(trackingToken, data);
+        if (trip.lastLocation case final at?) {
+          debugPrint('[tracking] ${trip.driver?.name ?? 'no driver'} at ${at.lat}, ${at.lng}');
+        }
+        yield Ok(trip);
       }
     } on FirebaseException catch (e) {
       yield Err(failureFromFirestore(e));

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -62,8 +63,10 @@ class _DriverSessionState extends State<DriverSession> {
         ),
         BlocListener<DriverTripsBloc, DriverTripsState>(
           listenWhen: (previous, current) => previous.activeTrip?.id != current.activeTrip?.id,
-          listener: (context, state) =>
-              context.read<LocationSharingBloc>().add(LocationSharingTripChanged(state.activeTrip?.id)),
+          listener: (context, state) {
+            debugPrint('[location] active trip: ${state.activeTrip?.id ?? 'none'}');
+            context.read<LocationSharingBloc>().add(LocationSharingTripChanged(state.activeTrip?.id));
+          },
         ),
       ],
       child: widget.child,

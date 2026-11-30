@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart' show Permission, PermissionActions;
 
@@ -22,7 +23,18 @@ class GeolocatorLocationSource implements LocationSource {
     // Android 13+ hides the foreground notification without this. Sharing
     // works either way, so the answer doesn't matter. Below 13 it's a no-op.
     if (access == LocationAccess.granted) await Permission.notification.request();
+    debugPrint('[location] access $access');
     return access;
+  }
+
+  @override
+  Future<LocationAccess> checkAccess() async {
+    if (!await Geolocator.isLocationServiceEnabled()) return LocationAccess.serviceDisabled;
+    return switch (await Geolocator.checkPermission()) {
+      LocationPermission.always || LocationPermission.whileInUse => LocationAccess.granted,
+      LocationPermission.deniedForever => LocationAccess.deniedForever,
+      _ => LocationAccess.denied,
+    };
   }
 
   @override
@@ -41,7 +53,10 @@ class GeolocatorLocationSource implements LocationSource {
       ),
     );
     return Geolocator.getPositionStream(locationSettings: settings)
-        .map((p) => DriverPosition(lat: p.latitude, lng: p.longitude, accuracy: p.accuracy))
+        .map((p) {
+          debugPrint('[location] fix ${p.latitude}, ${p.longitude} (±${p.accuracy.round()} m)');
+          return DriverPosition(lat: p.latitude, lng: p.longitude, accuracy: p.accuracy);
+        })
         .handleError(
           (Object e) => throw switch (e) {
             LocationServiceDisabledException() => const LocationAccessLost(LocationAccess.serviceDisabled),

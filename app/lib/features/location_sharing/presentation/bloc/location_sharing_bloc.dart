@@ -61,6 +61,12 @@ class LocationSharingBloc extends Bloc<LocationSharingEvent, LocationSharingStat
   Future<void> _onRetried(LocationSharingRetried event, Emitter<LocationSharingState> emit) async {
     final bookingId = state.bookingId;
     if (bookingId == null || !state.hasProblem) return;
+    // This runs on every app resume. The permission dialog itself pauses and
+    // resumes the activity, so asking again from here loops forever after a
+    // denial (the My Trips flicker). Only restart if the driver already fixed
+    // it in settings; asking again is the banner button's job.
+    final access = await _source.checkAccess();
+    if (access != LocationAccess.granted || state.bookingId != bookingId || !state.hasProblem) return;
     await _start(bookingId, emit);
   }
 

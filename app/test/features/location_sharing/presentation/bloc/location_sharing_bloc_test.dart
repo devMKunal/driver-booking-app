@@ -30,6 +30,7 @@ void main() {
     repository = MockLocationRepository();
     positions = StreamController<DriverPosition>.broadcast();
     when(() => source.requestAccess()).thenAnswer((_) async => LocationAccess.granted);
+    when(() => source.checkAccess()).thenAnswer((_) async => LocationAccess.granted);
     when(() => source.positions()).thenAnswer((_) => positions.stream);
     when(() => repository.push(any(), any())).thenAnswer((_) async => const Ok(null));
   });
@@ -160,5 +161,57 @@ void main() {
       const LocationSharingState(status: LocationSharingStatus.starting, bookingId: bookingId),
       const LocationSharingState(status: LocationSharingStatus.sharing, bookingId: bookingId),
     ],
+  );
+
+  blocTest<LocationSharingBloc, LocationSharingState>(
+    'after a denial, coming back to the app does not ask again',
+    build: build,
+    setUp: () {
+      when(() => source.requestAccess()).thenAnswer((_) async => LocationAccess.denied);
+      when(() => source.checkAccess()).thenAnswer((_) async => LocationAccess.denied);
+    },
+    act: (bloc) async {
+      bloc.add(const LocationSharingTripChanged(bookingId));
+      await Future<void>.delayed(Duration.zero);
+      bloc
+        ..add(const LocationSharingRetried())
+        ..add(const LocationSharingRetried())
+        ..add(const LocationSharingRetried());
+    },
+    expect: () => [
+      const LocationSharingState(status: LocationSharingStatus.starting, bookingId: bookingId),
+      const LocationSharingState(status: LocationSharingStatus.permissionDenied, bookingId: bookingId),
+    ],
+    verify: (_) => verify(() => source.requestAccess()).called(1),
+  );
+
+  blocTest<LocationSharingBloc, LocationSharingState>(
+    'after a denial, allowing it in settings starts sharing on resume',
+    build: build,
+    setUp: () => when(() => source.requestAccess()).thenAnswer((_) async => LocationAccess.deniedForever),
+    act: (bloc) async {
+      bloc.add(const LocationSharingTripChanged(bookingId));
+      await Future<void>.delayed(Duration.zero);
+      // Driver allowed it in settings, so the next ask returns granted without a dialog.
+      when(() => source.requestAccess()).thenAnswer((_) async => LocationAccess.granted);
+      bloc.add(const LocationSharingRetried());
+    },
+    skip: 2,
+    expect: () => [
+      const LocationSharingState(status: LocationSharingStatus.starting, bookingId: bookingId),
+      const LocationSharingState(status: LocationSharingStatus.sharing, bookingId: bookingId),
+    ],
+  );
+
+  blocTest<LocationSharingBloc, LocationSharingState>(
+    'the banner button asks again after a plain denial',
+    build: build,
+    setUp: () => when(() => source.requestAccess()).thenAnswer((_) async => LocationAccess.denied),
+    act: (bloc) async {
+      bloc.add(const LocationSharingTripChanged(bookingId));
+      await Future<void>.delayed(Duration.zero);
+      bloc.add(const LocationSharingFixRequested());
+    },
+    verify: (_) => verify(() => source.requestAccess()).called(2),
   );
 }

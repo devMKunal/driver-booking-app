@@ -15,6 +15,12 @@ class SharingLocationChip extends StatelessWidget {
         final theme = Theme.of(context);
         final (color, label) = switch (state) {
           LocationSharingState(status: LocationSharingStatus.starting) => (theme.colorScheme.outline, 'Starting GPS'),
+          // Indoors a real phone can take a while to get a fix. Before the
+          // first point goes out the guest sees nothing, so don't say "Sharing" yet.
+          LocationSharingState(isSharing: true, pushError: null, lastSentAt: null) => (
+            Colors.orange.shade800,
+            'Waiting for GPS',
+          ),
           LocationSharingState(isSharing: true, pushError: null) => (Colors.green.shade700, 'Sharing location'),
           LocationSharingState(isSharing: true) => (Colors.orange.shade800, 'Location not sent'),
           _ => (theme.colorScheme.error, 'Location off'),

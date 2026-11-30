@@ -13,6 +13,9 @@ abstract interface class LocationSource {
   /// Checks GPS and permission, and asks for permission if it can still ask.
   Future<LocationAccess> requestAccess();
 
+  /// Same check without ever showing a dialog. Safe to call on every resume.
+  Future<LocationAccess> checkAccess();
+
   /// Positions about every 10 s. While someone listens, Android keeps a
   /// foreground notification up so updates keep coming with the screen off.
   Stream<DriverPosition> positions();
