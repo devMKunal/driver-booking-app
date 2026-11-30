@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/constants.dart';
+import '../../../../core/widgets/osm_tile_layer.dart';
 import '../../../../core/domain/place.dart';
 
 enum PlaceKind {
@@ -77,7 +78,7 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
                     onTap: (_, latLng) => setState(() => _point = latLng),
                   ),
                   children: [
-                    TileLayer(urlTemplate: osmTileUrl, userAgentPackageName: osmUserAgentPackage),
+                    const OsmTileLayer(),
                     MarkerLayer(
                       markers: [
                         if (args.other != null)

@@ -3,7 +3,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../../core/constants.dart';
+import '../../../../core/widgets/osm_tile_layer.dart';
 import '../../domain/tracked_trip.dart';
 
 /// Pickup and drop pins, plus the driver marker while the trip is active.
@@ -61,7 +61,7 @@ class _TrackingMapState extends State<TrackingMap> {
             interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
           ),
           children: [
-            TileLayer(urlTemplate: osmTileUrl, userAgentPackageName: osmUserAgentPackage),
+            const OsmTileLayer(),
             MarkerLayer(
               markers: [
                 _pin(trip.pickup.latLng, Icons.trip_origin, Colors.green.shade700),

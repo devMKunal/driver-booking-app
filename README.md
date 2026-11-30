@@ -312,7 +312,7 @@ Known issues:
 - **Editing `isAvailable` by hand.** While testing I flipped a busy driver back to available in the console and they got a second booking. The flag is only a shortcut now: `createBooking` checks that the driver really has no open booking before assigning, skips them if they do and sets the flag back to busy (with a warning in the logs). Completing a trip also won't free a driver who still holds another one. There's an emulator test for both. Editing other fields by hand (status, driverId) can still confuse things, I didn't try to guard against that.
 - **Swiping the app away mid-trip stops sharing** until the driver opens it again. The guest sees the stale warning after 30 s. A proper background service would fix it, I went with resume-on-launch.
 - **compileSdk 37.** `android/app/build.gradle.kts` has `compileSdk = 37` because permission_handler needed it. The Flutter template default was lower.
-- **Map tiles need internet**, and if they fail to load the map is just grey, with no message. The pins and the rest of the screen still work.
+- **Map tiles need internet.** When OSM tiles fail, both maps show a small "Map didn't load" banner with Retry. The pins and the rest of the screen still work, but there's no offline tile cache.
 - The phone clock and the server clock never match exactly, so "updated X s ago" can be off by a second or two. I clamp it at zero so it never says "-2 s".
 - Android only. I never ran it on iOS.
 
@@ -332,7 +332,7 @@ cd app
 flutter test
 ```
 
-They cover the TripStatus transitions, booking form validation, BookingBloc, DriverAuthBloc, DriverTripsBloc (the trip actions), LocationSharingBloc (starts on an active trip, stops on complete and on `failed-precondition`, permission problems), TrackingBloc (stale check with a fake clock) and the driver action button.
+They cover the TripStatus transitions, booking form validation, BookingBloc, DriverAuthBloc, DriverTripsBloc (the trip actions), LocationSharingBloc (starts on an active trip, stops on complete and on `failed-precondition`, permission problems), TrackingBloc (stale check with a fake clock), the driver action button and the map tiles error banner.
 
 Backend:
 
