@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "477337857011",
+    "project_id": "driver-booking-app-dd9e8",
+    "storage_bucket": "driver-booking-app-dd9e8.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:477337857011:android:db78095c22cc066d940086",
+        "android_client_info": {
+          "package_name": "com.devmkunal.driver_booking"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAnIvBCV61F1wQMlOiPR-HAhxJNYmv5ibQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

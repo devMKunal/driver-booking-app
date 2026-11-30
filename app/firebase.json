@@ -1,0 +1,21 @@
+{
+    "flutter": {
+        "platforms": {
+            "android": {
+                "default": {
+                    "projectId": "driver-booking-app-dd9e8",
+                    "appId": "1:477337857011:android:db78095c22cc066d940086",
+                    "fileOutput": "android/app/google-services.json"
+                }
+            },
+            "dart": {
+                "lib/firebase_options.dart": {
+                    "projectId": "driver-booking-app-dd9e8",
+                    "configurations": {
+                        "android": "1:477337857011:android:db78095c22cc066d940086"
+                    }
+                }
+            }
+        }
+    }
+}
