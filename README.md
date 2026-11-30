@@ -171,7 +171,8 @@ Not built:
 - **Optional extras.** No SOS, organizer view or offline location queue. I did do real-time (Firestore streams instead of polling), and the backend is deployed.
 - **Driver matching** is "free longest", not nearest. A driver is busy from assignment until they complete, so a booking for next week blocks them until then. Real time-slot availability was more than two days.
 - **Waiting bookings go out oldest-created first**, not soonest pickup. A booking left over from earlier testing gets picked before the one you just made, so I reset with `npm run seed -- --reset` before a demo.
-- **Cancel and reject.** There's no Cancelled status, because it isn't in the brief's list.
+- **Driver can't decline a trip.** The backend assigns, and the only way out is to complete it. I'd add a Decline button while the trip is still `driver_assigned`: a `declineTrip` callable puts the booking back to `requested`, adds the driver to a `declinedBy` list, frees them and hands it to the next free driver in the same transaction, skipping anyone who declined. Later the auto-assign would become an offer that expires after about 30 s, so a driver who ignores the phone doesn't hold the booking.
+- **No cancel for the guest.** There's no Cancelled status, because it isn't in the brief's list.
 - **Abuse protection.** `createBooking` is open by design (no guest account). It needs App Check and a rate limit before anything real.
 - **Address search.** The map picker is tap-to-pin with an optional label. It opens on the guest's own location if they allow it (Pune otherwise), and a button drops the pin where they are.
 - **Tracking tokens never expire.** Location is cleared when the trip completes, but the rest of the doc stays readable.
