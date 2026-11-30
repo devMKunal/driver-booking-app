@@ -13,6 +13,7 @@ import '../features/driver_trips/presentation/screens/driver_trips_screen.dart';
 import '../features/driver_trips/presentation/screens/trip_detail_screen.dart';
 import '../features/role_select/presentation/screens/role_select_screen.dart';
 import '../features/tracking/presentation/bloc/tracking_bloc.dart';
+import '../features/tracking/presentation/screens/track_token_screen.dart';
 import '../features/tracking/presentation/screens/tracking_screen.dart';
 import 'di.dart';
 
@@ -20,7 +21,8 @@ abstract final class Routes {
   static const home = '/';
   static const book = '/book';
   static const pickPlace = '/pick-place';
-  static const trackLast = '/track';
+  static const trackEntry = '/track';
+  static const trackLast = '/track/last';
   static String track(String token) => '/track/$token';
 
   static const driver = '/driver';
@@ -53,11 +55,17 @@ GoRouter buildRouter(DriverAuthBloc auth, {String initialLocation = Routes.home}
           ),
           GoRoute(
             path: 'track',
-            builder: (context, state) => BlocProvider(
-              create: (_) => sl<TrackingBloc>()..add(const TrackingLastBookingRequested()),
-              child: const TrackingScreen(),
-            ),
+            builder: (context, state) => const TrackTokenScreen(),
             routes: [
+              // Listed before ':token' so it wins. Real tokens are 32 chars,
+              // so one can never be "last".
+              GoRoute(
+                path: 'last',
+                builder: (context, state) => BlocProvider(
+                  create: (_) => sl<TrackingBloc>()..add(const TrackingLastBookingRequested()),
+                  child: const TrackingScreen(),
+                ),
+              ),
               GoRoute(
                 path: ':token',
                 builder: (context, state) => BlocProvider(

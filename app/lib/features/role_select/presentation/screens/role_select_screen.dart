@@ -38,10 +38,23 @@ class RoleSelectScreen extends StatelessWidget {
                 onTap: () => context.go(Routes.driver),
               ),
               const SizedBox(height: 24),
-              TextButton.icon(
-                onPressed: () => context.push(Routes.trackLast),
-                icon: const Icon(Icons.history),
-                label: const Text('Track my last booking'),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton.icon(
+                      onPressed: () => context.push(Routes.trackLast),
+                      icon: const Icon(Icons.history),
+                      label: const Text('My last booking'),
+                    ),
+                  ),
+                  Expanded(
+                    child: TextButton.icon(
+                      onPressed: () => context.push(Routes.trackEntry),
+                      icon: const Icon(Icons.key),
+                      label: const Text('Track with a token'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

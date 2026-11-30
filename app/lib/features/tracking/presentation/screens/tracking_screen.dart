@@ -3,19 +3,21 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router.dart';
-import '../../../../core/domain/trip_status.dart';
 import '../../../../core/widgets/empty_view.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_view.dart';
-import '../../domain/tracked_trip.dart';
 import '../bloc/tracking_bloc.dart';
+import '../widgets/completed_card.dart';
 import '../widgets/driver_card.dart';
+import '../widgets/location_freshness_bar.dart';
+import '../widgets/status_header.dart';
 import '../widgets/token_card.dart';
+import '../widgets/tracking_map.dart';
 import '../widgets/trip_summary_card.dart';
 import '../widgets/waiting_card.dart';
 
-/// Opens right after booking and from "Track my last booking". The live map
-/// goes on this screen in the tracking phase.
+/// Opens right after booking, from a pasted token and from "Track my last
+/// booking". Everything on it comes from one live tracking doc.
 class TrackingScreen extends StatelessWidget {
   const TrackingScreen({super.key});
 
@@ -23,32 +25,34 @@ class TrackingScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Your booking'),
+        title: const Text('Track booking'),
         leading: IconButton(icon: const Icon(Icons.close), onPressed: () => context.go(Routes.home)),
       ),
       body: BlocBuilder<TrackingBloc, TrackingState>(
         builder: (context, state) {
-          final trip = state.trip;
           void retry() => context.read<TrackingBloc>().add(const TrackingRetried());
           return switch (state.view) {
             TrackingView.loading => const LoadingView(message: 'Loading your booking'),
             TrackingView.noSavedBooking => EmptyView(
               icon: Icons.history,
               title: 'No booking on this phone yet',
-              message: 'Book a driver first, then you can come back to it from here.',
+              message: 'Book a driver first, or track a booking with its token.',
               action: FilledButton(onPressed: () => context.go(Routes.book), child: const Text('Book a driver')),
             ),
             TrackingView.notFound => EmptyView(
               icon: Icons.search_off,
               title: 'Booking not found',
-              message: state.message,
-              action: FilledButton(onPressed: () => context.go(Routes.home), child: const Text('Back to start')),
+              message: 'Check the token and try again. ${state.message ?? ''}'.trim(),
+              action: FilledButton(
+                onPressed: () => context.go(Routes.trackEntry),
+                child: const Text('Enter another token'),
+              ),
             ),
-            TrackingView.failure when trip == null => ErrorView(
+            TrackingView.failure when state.trip == null => ErrorView(
               message: state.message ?? 'Something went wrong.',
               onRetry: retry,
             ),
-            _ => _TripDetails(trip: trip!, error: state.message, onRetry: retry),
+            _ => _TrackingBody(state: state, onRetry: retry),
           };
         },
       ),
@@ -56,68 +60,53 @@ class TrackingScreen extends StatelessWidget {
   }
 }
 
-class _TripDetails extends StatelessWidget {
-  const _TripDetails({required this.trip, required this.error, required this.onRetry});
+class _TrackingBody extends StatelessWidget {
+  const _TrackingBody({required this.state, required this.onRetry});
 
-  final TrackedTrip trip;
-  final String? error;
+  final TrackingState state;
   final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final trip = state.trip!;
     final driver = trip.driver;
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    final error = state.view == TrackingView.failure ? state.message : null;
+    final mapHeight = MediaQuery.sizeOf(context).height * 0.42;
+
+    return Column(
       children: [
         if (error != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: MaterialBanner(
-              content: Text('Live updates stopped: $error'),
-              actions: [TextButton(onPressed: onRetry, child: const Text('Retry'))],
-            ),
+          MaterialBanner(
+            content: Text('Live updates stopped: $error'),
+            actions: [TextButton(onPressed: onRetry, child: const Text('Retry'))],
           ),
-        Row(
-          children: [
-            Icon(Icons.check_circle, color: Colors.green.shade700),
-            const SizedBox(width: 8),
-            Text('Booking confirmed', style: theme.textTheme.titleLarge),
-            const Spacer(),
-            _StatusChip(status: trip.status),
-          ],
+        SizedBox(
+          height: mapHeight,
+          child: TrackingMap(trip: trip, isStale: state.isLocationStale),
         ),
-        const SizedBox(height: 12),
-        TokenCard(reference: trip.reference, trackingToken: trip.trackingToken),
-        const SizedBox(height: 12),
-        if (trip.isWaitingForDriver) const WaitingForDriverCard() else if (driver != null) DriverCard(driver: driver),
-        const SizedBox(height: 12),
-        TripSummaryCard(trip: trip),
-        const SizedBox(height: 24),
-        OutlinedButton(onPressed: () => context.go(Routes.home), child: const Text('Done')),
+        if (trip.tracksDriver) LocationFreshnessBar(age: state.locationAge, isStale: state.isLocationStale),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              StatusHeader(status: trip.status, reference: trip.reference),
+              const SizedBox(height: 12),
+              if (trip.isCompleted)
+                TripCompletedCard(driver: driver)
+              else if (trip.isWaitingForDriver)
+                const WaitingForDriverCard()
+              else if (driver != null)
+                DriverCard(driver: driver),
+              const SizedBox(height: 12),
+              TripSummaryCard(trip: trip),
+              const SizedBox(height: 12),
+              TokenCard(reference: trip.reference, trackingToken: trip.trackingToken),
+              const SizedBox(height: 24),
+              OutlinedButton(onPressed: () => context.go(Routes.home), child: const Text('Done')),
+            ],
+          ),
+        ),
       ],
-    );
-  }
-}
-
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.status});
-
-  final TripStatus status;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final color = switch (status) {
-      TripStatus.requested => scheme.tertiary,
-      TripStatus.completed => scheme.outline,
-      _ => scheme.primary,
-    };
-    return Chip(
-      label: Text(status.label),
-      labelStyle: TextStyle(color: color, fontWeight: FontWeight.w600),
-      side: BorderSide(color: color),
-      visualDensity: VisualDensity.compact,
     );
   }
 }

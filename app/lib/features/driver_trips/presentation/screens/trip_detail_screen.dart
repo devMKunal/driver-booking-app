@@ -7,6 +7,7 @@ import '../../../../app/router.dart';
 import '../../../../core/domain/trip_status.dart';
 import '../../../../core/format.dart';
 import '../../../../core/widgets/empty_view.dart';
+import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_view.dart';
 import '../../../location_sharing/presentation/widgets/location_problem_banner.dart';
 import '../../../location_sharing/presentation/widgets/sharing_location_chip.dart';
@@ -77,9 +78,14 @@ class TripDetailScreen extends StatelessWidget {
         if (trip == null) {
           return Scaffold(
             appBar: AppBar(),
-            body: state.view == DriverTripsView.ready
-                ? const EmptyView(icon: Icons.search_off, title: 'Trip not found')
-                : const LoadingView(),
+            body: switch (state.view) {
+              DriverTripsView.ready => const EmptyView(icon: Icons.search_off, title: 'Trip not found'),
+              DriverTripsView.failure => ErrorView(
+                message: state.message ?? "Couldn't load this trip.",
+                onRetry: () => context.read<DriverTripsBloc>().add(const DriverTripsRetried()),
+              ),
+              _ => const LoadingView(),
+            },
           );
         }
 

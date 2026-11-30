@@ -32,3 +32,7 @@ final class _TrackingUpdated extends TrackingEvent {
   @override
   List<Object?> get props => [result];
 }
+
+final class _TrackingTicked extends TrackingEvent {
+  const _TrackingTicked();
+}

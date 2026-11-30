@@ -5,6 +5,7 @@ import '../../../core/error/failure.dart';
 import '../../../core/error/firebase_failures.dart';
 import '../../../core/result.dart';
 import '../domain/tracked_trip.dart';
+import '../domain/tracking_token.dart';
 import '../domain/tracking_repository.dart';
 import 'tracking_dto.dart';
 
@@ -18,6 +19,12 @@ class FirebaseTrackingRepository implements TrackingRepository {
 
   @override
   Stream<Result<TrackedTrip>> watch(String trackingToken) async* {
+    // A token from a link can be anything, and a '/' or '..' would make an
+    // invalid doc path and throw instead of reading as "not found".
+    if (!isValidTrackingToken(trackingToken)) {
+      yield const Err(NotFoundFailure('No booking found for this token.'));
+      return;
+    }
     final doc = _firestore.collection('tracking').doc(trackingToken);
     try {
       await for (final snap in doc.snapshots(includeMetadataChanges: true)) {
