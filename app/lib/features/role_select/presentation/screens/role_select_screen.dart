@@ -34,10 +34,8 @@ class RoleSelectScreen extends StatelessWidget {
                 icon: Icons.drive_eta,
                 title: "I'm a driver",
                 subtitle: 'Sign in with your phone',
-                // Driver sign-in is the next piece of work.
-                onTap: () => ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(const SnackBar(content: Text('Driver sign-in is coming in the next build'))),
+                // go, not push: a pushed driver route sometimes missed the sign-out redirect.
+                onTap: () => context.go(Routes.driver),
               ),
               const SizedBox(height: 24),
               TextButton.icon(
