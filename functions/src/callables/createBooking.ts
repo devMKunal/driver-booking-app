@@ -32,8 +32,9 @@ export async function createBookingHandler(req: CallableRequest<unknown>): Promi
   const pickupAt = Timestamp.fromDate(input.pickupAt);
 
   const result = await bookingsCol.firestore.runTransaction(async (tx) => {
-    const free = await findFreeDriver(tx);
+    const { driver: free, stale } = await findFreeDriver(tx);
     const now = Timestamp.now();
+    for (const doc of stale) tx.update(doc.ref, { isAvailable: false, updatedAt: now });
 
     const history: StatusEntry[] = [{ status: "requested", at: now }];
     let status: TripStatus = "requested";
@@ -74,9 +75,12 @@ export async function createBookingHandler(req: CallableRequest<unknown>): Promi
       updatedAt: now,
     });
 
-    return { status, driver, driverId: free?.id ?? null };
+    return { status, driver, driverId: free?.id ?? null, staleDriverIds: stale.map((d) => d.id) };
   });
 
+  if (result.staleDriverIds.length > 0) {
+    logger.warn("drivers flagged available but holding a trip, marked busy", { driverIds: result.staleDriverIds });
+  }
   logger.info("booking created", { bookingId: bookingRef.id, reference, status: result.status, driverId: result.driverId });
 
   return {

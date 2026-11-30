@@ -2,7 +2,7 @@ import { Timestamp } from "firebase-admin/firestore";
 import { CallableRequest, HttpsError, onCall } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions/v2";
 import { ACTIVE_STATUSES, DRIVER_SETTABLE, TripStatus, canTransition, isTripStatus } from "../domain/status";
-import { assignWaitingBooking, findOldestWaiting } from "../data/assignment";
+import { assignWaitingBooking, findOldestWaiting, hasOpenTrip } from "../data/assignment";
 import { requireDriver, requireString } from "../data/auth";
 import { bookingsCol, driversCol, trackingCol } from "../data/firestore";
 import { callableOptions } from "./options";
@@ -56,8 +56,12 @@ export async function updateTripStatusHandler(req: CallableRequest<unknown>): Pr
     }
 
     const driverRef = driversCol.doc(driverId);
-    const waiting = next === "completed" ? await findOldestWaiting(tx) : null;
-    const driverSnap = next === "completed" ? await tx.get(driverRef) : null;
+    const completing = next === "completed";
+    // Should never be true, but if the driver somehow holds a second trip,
+    // freeing them here would let createBooking stack a third one on top.
+    const stillHolding = completing ? await hasOpenTrip(tx, driverId, bookingId) : false;
+    const waiting = completing && !stillHolding ? await findOldestWaiting(tx) : null;
+    const driverSnap = completing && !stillHolding ? await tx.get(driverRef) : null;
 
     const now = Timestamp.now();
     tx.update(bookingRef, {
@@ -69,7 +73,7 @@ export async function updateTripStatusHandler(req: CallableRequest<unknown>): Pr
     tx.update(trackingCol.doc(booking.trackingToken), { status: next, updatedAt: now });
 
     let nextBookingId: string | null = null;
-    if (next === "completed") {
+    if (completing && !stillHolding) {
       if (waiting && driverSnap?.exists) {
         assignWaitingBooking(tx, waiting, driverId, driverSnap.data()!, now);
         nextBookingId = waiting.id;

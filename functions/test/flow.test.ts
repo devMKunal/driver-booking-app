@@ -208,6 +208,49 @@ describe("callables against the emulator", { skip: !useEmulator && "emulator not
     assert.equal((await driverOf("d2")).isAvailable, false);
   });
 
+  test("a driver flagged available by hand but holding a trip is skipped and marked busy again", async () => {
+    // Dev's case: Suresh has an open trip, someone flips isAvailable back to
+    // true in the console. His freeSince is older than Ramesh's, so the old
+    // pick (first available by freeSince) chose him again.
+    await addDriver("suresh", "+919999900002");
+    const first = await m.createBookingHandler(asGuest(bookingInput()));
+    assert.equal(first.driver?.phone, "+919999900002");
+    await addDriver("ramesh", "+919999900001");
+    await m.driversCol.doc("suresh").update({ isAvailable: true });
+
+    const second = await m.createBookingHandler(asGuest(bookingInput()));
+
+    assert.equal(second.driver?.phone, "+919999900001");
+    assert.equal((await bookingOf(second.bookingId)).driverId, "ramesh");
+    assert.equal((await driverOf("suresh")).isAvailable, false);
+    assert.equal((await driverOf("ramesh")).isAvailable, false);
+  });
+
+  test("booking waits instead of going to a stale driver when nobody is really free", async () => {
+    await addDriver("d1", "+919999900001");
+    await m.createBookingHandler(asGuest(bookingInput()));
+    await m.driversCol.doc("d1").update({ isAvailable: true });
+
+    const second = await m.createBookingHandler(asGuest(bookingInput()));
+    assert.equal(second.status, "requested");
+    assert.equal((await driverOf("d1")).isAvailable, false);
+  });
+
+  test("completing one trip doesn't free a driver who still holds another", async () => {
+    await addDriver("d1", "+919999900001");
+    const a = await m.createBookingHandler(asGuest(bookingInput()));
+    const b = await m.createBookingHandler(asGuest(bookingInput()));
+    await m.bookingsCol.doc(b.bookingId).update({ driverId: "d1", status: "driver_assigned" });
+    const waiting = await m.createBookingHandler(asGuest(bookingInput()));
+
+    await moveTo("d1", a.bookingId, "on_the_way", "arrived_at_pickup", "trip_started");
+    const done = await m.updateTripStatusHandler(asDriver("d1", { bookingId: a.bookingId, status: "completed" }));
+
+    assert.equal(done.nextBookingId, null);
+    assert.equal((await driverOf("d1")).isAvailable, false);
+    assert.equal((await bookingOf(waiting.bookingId)).status, "requested");
+  });
+
   test("linkDriver only lets registered numbers in", async () => {
     await addDriver("d1", "+919999900001");
     const uid = `link_${Date.now()}`;

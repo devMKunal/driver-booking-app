@@ -63,7 +63,9 @@ The tracking doc is how "no guest account" works. The token is 32 random url-saf
 
 ## Busy rule
 
-A driver is busy from the moment they're assigned until they complete the trip. It's a plain `isAvailable` flag, flipped inside the same transactions that assign and complete. The free driver who has been free longest (`freeSince`) gets the next booking.
+A driver is busy from the moment they're assigned until they complete the trip. `isAvailable` is flipped inside the same transactions that assign and complete, and the free driver who has been free longest (`freeSince`) gets the next booking.
+
+The flag is only a shortcut though. Before picking a driver, createBooking checks that they really have no open booking (`driver_assigned` up to `trip_started`). If the flag says free but a booking says otherwise, that driver is skipped and set back to busy, with a warning in the logs. I added this after flipping a flag by hand in the console during testing, which got a busy driver a second booking. Completing a trip also won't free a driver who somehow still holds another one.
 
 This is simple on purpose. A booking for next week blocks the driver until it's done, which wouldn't work for a real product. Time-slot availability would be the fix.
 

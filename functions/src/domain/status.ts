@@ -45,6 +45,13 @@ export function isActive(status: TripStatus): boolean {
 }
 
 // Busy rule: a driver holding any trip that isn't completed is not free.
+export const HOLDING_STATUSES: readonly TripStatus[] = [
+  "driver_assigned",
+  "on_the_way",
+  "arrived_at_pickup",
+  "trip_started",
+];
+
 export function holdsDriver(status: TripStatus): boolean {
-  return status !== "requested" && status !== "completed";
+  return HOLDING_STATUSES.includes(status);
 }
