@@ -12,7 +12,11 @@ class GeolocatorLocationSource implements LocationSource {
   Future<LocationAccess> requestAccess() async {
     if (!await Geolocator.isLocationServiceEnabled()) return LocationAccess.serviceDisabled;
     var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
+    // Not just on "denied": after "Don't allow" twice geolocator keeps saying
+    // deniedForever even once the driver switches it to "Ask every time" in
+    // settings, and then only a request shows the dialog. If it really is
+    // blocked, Android answers straight away without a dialog.
+    if (permission != LocationPermission.always && permission != LocationPermission.whileInUse) {
       permission = await Geolocator.requestPermission();
     }
     final access = switch (permission) {
@@ -22,7 +26,14 @@ class GeolocatorLocationSource implements LocationSource {
     };
     // Android 13+ hides the foreground notification without this. Sharing
     // works either way, so the answer doesn't matter. Below 13 it's a no-op.
-    if (access == LocationAccess.granted) await Permission.notification.request();
+    if (access == LocationAccess.granted) {
+      try {
+        await Permission.notification.request();
+      } on Exception catch (e) {
+        // A second request while one is still open throws. Not worth failing sharing over.
+        debugPrint('[location] notification permission: $e');
+      }
+    }
     debugPrint('[location] access $access');
     return access;
   }
@@ -55,7 +66,7 @@ class GeolocatorLocationSource implements LocationSource {
     return Geolocator.getPositionStream(locationSettings: settings)
         .map((p) {
           debugPrint('[location] fix ${p.latitude}, ${p.longitude} (±${p.accuracy.round()} m)');
-          return DriverPosition(lat: p.latitude, lng: p.longitude, accuracy: p.accuracy);
+          return DriverPosition(lat: p.latitude, lng: p.longitude, accuracy: p.accuracy, fixedAt: p.timestamp);
         })
         .handleError(
           (Object e) => throw switch (e) {

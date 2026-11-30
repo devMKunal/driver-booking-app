@@ -290,7 +290,7 @@ The gaps I found when I read the brief closely, and what I did about each:
 | Proof of every status change | `statusHistory` gets `{status, at}` on each change |
 | Time zones | Timestamps in UTC everywhere, local time only in the UI |
 
-Location is sent with a geolocator position stream plus a 10 s timer that pushes the latest fix. I used "while in use" permission with a foreground service notification instead of background location. Updates keep coming with the screen off, and I didn't want the Play Store background-location review for a demo.
+Location is sent with a geolocator position stream plus a 10 s timer that pushes the latest fix. The timer only sends a fix that hasn't gone out yet. At first it re-sent the last cached point every tick, so with no GPS signal the guest kept seeing "updated 3 s ago" on a frozen marker and the stale warning never showed up. Now no new fix means no push, and the guest's 30 s warning works off the server write time like before. I used "while in use" permission with a foreground service notification instead of background location. Updates keep coming with the screen off, and I didn't want the Play Store background-location review for a demo.
 
 ## Not done / known issues
 
@@ -338,7 +338,7 @@ cd app
 flutter test
 ```
 
-They cover the TripStatus transitions, booking form validation, BookingBloc, DriverAuthBloc, DriverTripsBloc (the trip actions), LocationSharingBloc (starts on an active trip, stops on complete and on `failed-precondition`, permission problems), TrackingBloc (stale check with a fake clock), the driver action button and the map tiles error banner.
+They cover the TripStatus transitions, booking form validation, BookingBloc, DriverAuthBloc, DriverTripsBloc (the trip actions), LocationSharingBloc (starts on an active trip, stops on complete and on `failed-precondition`, permission problems, never re-sends an old fix), TrackingBloc (stale check with a fake clock), the driver action button and the map tiles error banner.
 
 Backend:
 

@@ -137,7 +137,9 @@ class FirebaseDriverAuthRepository implements DriverAuthRepository {
 
   Future<DriverProfile> _profile(String driverId, String? phone) async {
     try {
-      final snap = await _firestore.collection('drivers').doc(driverId).get();
+      // On a cold start with a weak network this get can take far longer than
+      // main() waits, and the driver lands on the sign-in screen meanwhile.
+      final snap = await _firestore.collection('drivers').doc(driverId).get().timeout(const Duration(seconds: 3));
       return driverProfileFromJson(driverId, snap.data());
     } on Exception {
       // The name is only for the app bar, not worth blocking the trips list on.

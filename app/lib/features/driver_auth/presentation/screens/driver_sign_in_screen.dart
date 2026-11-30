@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router.dart';
+import '../../../../core/widgets/loading_view.dart';
 import '../bloc/driver_auth_bloc.dart';
 
 /// Phone number, then the OTP, on one screen. When linkDriver passes, the
@@ -58,6 +59,10 @@ class _DriverSignInScreenState extends State<DriverSignInScreen> {
             previous.status != current.status && current.status == DriverAuthStatus.codeSent,
         listener: (context, state) => _code.clear(),
         builder: (context, state) {
+          // The saved session is still being checked (main() stops waiting
+          // after 5 s). Showing the form here is what made a signed in driver
+          // see "sign in" and then get thrown into My Trips a moment later.
+          if (state.status == DriverAuthStatus.checking) return const LoadingView(message: 'Checking your session');
           final codeStep = state.status == DriverAuthStatus.codeSent;
           return SafeArea(
             child: ListView(

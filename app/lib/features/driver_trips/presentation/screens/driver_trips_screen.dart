@@ -27,47 +27,67 @@ class DriverTripsScreen extends StatelessWidget {
     return BlocListener<DriverAuthBloc, DriverAuthState>(
       listenWhen: (previous, current) => previous.isSignedIn && !current.isSignedIn,
       listener: (context, state) => context.go(Routes.driverSignIn),
-      child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            tooltip: 'Start screen',
-            icon: const Icon(Icons.home_outlined),
-            onPressed: () => context.go(Routes.home),
-          ),
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('My trips'),
-              if (driverName.isNotEmpty) Text(driverName, style: Theme.of(context).textTheme.bodySmall),
+      // My Trips is the root route. On Android 11 and older, back here
+      // finishes the activity, the Dart side dies and the guest stops getting
+      // location. So during a trip back does nothing but say why. Home still
+      // leaves the app with sharing running.
+      child: PopScope(
+        canPop: activeReference == null,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'A trip is on, so the app stays open to keep sharing your location. '
+                  'Use your phone\'s Home button to switch apps.',
+                ),
+              ),
+            );
+        },
+        child: Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              tooltip: 'Start screen',
+              icon: const Icon(Icons.home_outlined),
+              onPressed: () => context.go(Routes.home),
+            ),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('My trips'),
+                if (driverName.isNotEmpty) Text(driverName, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+            actions: [
+              const SharingLocationChip(),
+              SignOutButton(
+                activeTripReference: activeReference,
+                beforeSignOut: () => context.read<LocationSharingBloc>().add(const LocationSharingTripChanged(null)),
+              ),
             ],
           ),
-          actions: [
-            const SharingLocationChip(),
-            SignOutButton(
-              activeTripReference: activeReference,
-              beforeSignOut: () => context.read<LocationSharingBloc>().add(const LocationSharingTripChanged(null)),
-            ),
-          ],
-        ),
-        body: BlocBuilder<DriverTripsBloc, DriverTripsState>(
-          builder: (context, state) {
-            void retry() => context.read<DriverTripsBloc>().add(const DriverTripsRetried());
-            return switch (state.view) {
-              // Idle only happens around sign-in and sign-out, no trips to talk about.
-              DriverTripsView.idle => const LoadingView(),
-              DriverTripsView.loading => const LoadingView(message: 'Loading your trips'),
-              DriverTripsView.failure when state.trips.isEmpty => ErrorView(
-                message: state.message ?? "Couldn't load your trips.",
-                onRetry: retry,
-              ),
-              _ when state.trips.isEmpty => const EmptyView(
-                icon: Icons.event_available,
-                title: 'No trips yet',
-                message: 'When a guest books and you are free, the trip shows up here on its own.',
-              ),
-              _ => _TripList(state: state, onRetry: retry),
-            };
-          },
+          body: BlocBuilder<DriverTripsBloc, DriverTripsState>(
+            builder: (context, state) {
+              void retry() => context.read<DriverTripsBloc>().add(const DriverTripsRetried());
+              return switch (state.view) {
+                // Idle only happens around sign-in and sign-out, no trips to talk about.
+                DriverTripsView.idle => const LoadingView(),
+                DriverTripsView.loading => const LoadingView(message: 'Loading your trips'),
+                DriverTripsView.failure when state.trips.isEmpty => ErrorView(
+                  message: state.message ?? "Couldn't load your trips.",
+                  onRetry: retry,
+                ),
+                _ when state.trips.isEmpty => const EmptyView(
+                  icon: Icons.event_available,
+                  title: 'No trips yet',
+                  message: 'When a guest books and you are free, the trip shows up here on its own.',
+                ),
+                _ => _TripList(state: state, onRetry: retry),
+              };
+            },
+          ),
         ),
       ),
     );
