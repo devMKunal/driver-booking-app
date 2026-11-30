@@ -6,9 +6,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/constants.dart';
 import '../features/booking/data/firebase_booking_repository.dart';
+import '../features/booking/data/geolocator_device_location.dart';
 import '../features/booking/domain/booking_repository.dart';
 import '../features/booking/domain/booking_validator.dart';
+import '../features/booking/domain/device_location.dart';
 import '../features/booking/presentation/bloc/booking_bloc.dart';
+import '../features/booking/presentation/bloc/map_picker_bloc.dart';
 import '../features/driver_auth/data/firebase_driver_auth_repository.dart';
 import '../features/driver_auth/domain/driver_auth_repository.dart';
 import '../features/driver_auth/presentation/bloc/driver_auth_bloc.dart';
@@ -33,6 +36,7 @@ void setupDependencies() {
     ..registerLazySingleton<FirebaseAuth>(() => FirebaseAuth.instance)
     ..registerLazySingleton<SharedPreferencesAsync>(SharedPreferencesAsync.new)
     ..registerLazySingleton<BookingRepository>(() => FirebaseBookingRepository(sl()))
+    ..registerLazySingleton<DeviceLocation>(GeolocatorDeviceLocation.new)
     ..registerLazySingleton<TrackingRepository>(() => FirebaseTrackingRepository(sl(), sl()))
     ..registerLazySingleton<DriverAuthRepository>(() => FirebaseDriverAuthRepository(sl(), sl(), sl()))
     ..registerLazySingleton<TripsRepository>(() => FirebaseTripsRepository(sl(), sl()))
@@ -40,6 +44,7 @@ void setupDependencies() {
     ..registerLazySingleton<LocationRepository>(() => FirebaseLocationRepository(sl()))
     ..registerFactory<BookingValidator>(BookingValidator.new)
     ..registerFactory<BookingBloc>(() => BookingBloc(sl(), sl()))
+    ..registerFactory<MapPickerBloc>(() => MapPickerBloc(sl()))
     ..registerFactory<TrackingBloc>(() => TrackingBloc(sl()))
     // The driver blocs live for the whole app, not per screen, so location
     // sharing keeps going when the driver pops back to the start screen.

@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/log.dart';
 import '../features/driver_auth/presentation/bloc/driver_auth_bloc.dart';
 import '../features/driver_trips/presentation/bloc/driver_trips_bloc.dart';
 import '../features/location_sharing/presentation/bloc/location_sharing_bloc.dart';
@@ -63,7 +64,7 @@ class _DriverSessionState extends State<DriverSession> {
         BlocListener<DriverTripsBloc, DriverTripsState>(
           listenWhen: (previous, current) => previous.activeTrip?.id != current.activeTrip?.id,
           listener: (context, state) {
-            debugPrint('[location] active trip: ${state.activeTrip?.id ?? 'none'}');
+            devLog('[location] active trip: ${state.activeTrip?.id ?? 'none'}');
             context.read<LocationSharingBloc>().add(LocationSharingTripChanged(state.activeTrip?.id));
           },
         ),

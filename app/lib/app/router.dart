@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/booking/presentation/bloc/booking_bloc.dart';
+import '../features/booking/presentation/bloc/map_picker_bloc.dart';
 import '../features/booking/presentation/screens/booking_form_screen.dart';
 import '../features/booking/presentation/screens/map_picker_screen.dart';
 import '../features/driver_auth/presentation/bloc/driver_auth_bloc.dart';
@@ -96,7 +97,12 @@ GoRouter buildRouter(DriverAuthBloc auth, {String initialLocation = Routes.home}
         path: Routes.pickPlace,
         builder: (context, state) {
           final extra = state.extra;
-          return MapPickerScreen(args: extra is MapPickerArgs ? extra : const MapPickerArgs(kind: PlaceKind.pickup));
+          final args = extra is MapPickerArgs ? extra : const MapPickerArgs(kind: PlaceKind.pickup);
+          return BlocProvider(
+            create: (_) =>
+                sl<MapPickerBloc>()..add(MapPickerStarted(initial: args.initial?.latLng, hasOther: args.other != null)),
+            child: MapPickerScreen(args: args),
+          );
         },
       ),
     ],

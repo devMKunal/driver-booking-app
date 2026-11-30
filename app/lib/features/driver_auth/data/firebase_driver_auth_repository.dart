@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart' hide Result;
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 
 import '../../../core/error/failure.dart';
+import '../../../core/log.dart';
 import '../../../core/result.dart';
 import '../domain/driver_auth_repository.dart';
 import '../domain/driver_profile.dart';
@@ -152,7 +152,7 @@ class FirebaseDriverAuthRepository implements DriverAuthRepository {
 
   // Shows up in `flutter run` / logcat, so a failed sign-in on a device
   // says why without a debugger.
-  void _log(String step, Object e) => debugPrint('[driver_auth] $step failed: ${_describe(e)}');
+  void _log(String step, Object e) => devLog('[driver_auth] $step failed: ${_describe(e)}');
 
   String _describe(Object e) => switch (e) {
     FirebaseFunctionsException() => '${e.code}: ${e.message} ${e.details ?? ''}'.trim(),

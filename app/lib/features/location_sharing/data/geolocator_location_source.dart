@@ -1,7 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart' show Permission, PermissionActions;
 
+import '../../../core/log.dart';
 import '../domain/driver_position.dart';
 import '../domain/location_source.dart';
 
@@ -31,10 +31,10 @@ class GeolocatorLocationSource implements LocationSource {
         await Permission.notification.request();
       } on Exception catch (e) {
         // A second request while one is still open throws. Not worth failing sharing over.
-        debugPrint('[location] notification permission: $e');
+        devLog('[location] notification permission: $e');
       }
     }
-    debugPrint('[location] access $access');
+    devLog('[location] access $access');
     return access;
   }
 
@@ -65,7 +65,7 @@ class GeolocatorLocationSource implements LocationSource {
     );
     return Geolocator.getPositionStream(locationSettings: settings)
         .map((p) {
-          debugPrint('[location] fix ${p.latitude}, ${p.longitude} (±${p.accuracy.round()} m)');
+          devLog('[location] fix ${p.latitude}, ${p.longitude} (±${p.accuracy.round()} m)');
           return DriverPosition(lat: p.latitude, lng: p.longitude, accuracy: p.accuracy, fixedAt: p.timestamp);
         })
         .handleError(

@@ -205,6 +205,7 @@ describe("callables against the emulator", { skip: !useEmulator && "emulator not
     ]);
     tracking = (await m.trackingCol.doc(trackingToken).get()).data()!;
     assert.equal(tracking.status, "completed");
+    assert.equal(tracking.lastLocation, null);
     assert.equal((await m.locationsCol(bookingId).get()).size, 1);
     assert.equal((await driverOf("d1")).isAvailable, true);
   });

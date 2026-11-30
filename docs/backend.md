@@ -43,6 +43,7 @@ Returns `{ bookingId, status, changed, nextBookingId }`.
 - Wrong driver gets `permission-denied`.
 - `on_the_way` is rejected if the driver already has another active trip.
 - Every change is appended to `statusHistory` and mirrored to the tracking doc.
+- On `completed` the tracking doc's `lastLocation` is set back to null. The token never expires, so a finished trip shouldn't keep showing where the driver was.
 - On `completed` the driver is freed, unless a booking is waiting. Then the oldest waiting one is assigned to them in the same transaction and its id comes back as `nextBookingId`.
 
 ### pushLocation (driver)
@@ -57,7 +58,7 @@ Returns `{ bookingId, status, changed, nextBookingId }`.
 | `bookings/{id}` | reference, trackingToken, guestName, guestPhone, pickup, drop, pickupAt, status, statusHistory [{status, at}], driverId, createdAt, updatedAt, completedAt | the assigned driver |
 | `bookings/{id}/locations/{auto}` | driverId, lat, lng, accuracy, recordedAt | the assigned driver |
 | `bookingRequests/{requestId}` | bookingId, trackingToken, guestPhone, createdAt | nobody |
-| `tracking/{token}` | bookingId, reference, status, pickup, drop, pickupAt, driver {name, phone, vehicleNumber} or null, lastLocation {lat, lng} or null, lastUpdatedAt, updatedAt | anyone with the token, `get` only |
+| `tracking/{token}` | bookingId, reference, status, pickup, drop, pickupAt, driver {name, phone, vehicleNumber} or null, lastLocation {lat, lng} or null (cleared on Complete), lastUpdatedAt, updatedAt | anyone with the token, `get` only |
 
 All times are Firestore Timestamps (UTC).
 

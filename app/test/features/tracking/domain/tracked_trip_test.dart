@@ -45,6 +45,20 @@ void main() {
     });
   });
 
+  group('pasted text', () {
+    test('pulls the token out of the shared message', () {
+      expect(extractTrackingToken('Driver booking DRV-7KQ2MX\nTracking token: $fixtureToken'), fixtureToken);
+    });
+
+    test('keeps a bare token as it is, trimmed', () {
+      expect(extractTrackingToken('  $fixtureToken\n'), fixtureToken);
+    });
+
+    test('leaves other text alone so the field can show the error', () {
+      expect(extractTrackingToken('hello'), 'hello');
+    });
+  });
+
   group('tracking token', () {
     test('accepts a real token with spaces around it', () {
       expect(trackingTokenError('  $fixtureToken \n'), isNull);

@@ -82,6 +82,53 @@ void main() {
     verify: (_) => verify(() => repository.updateStatus('a', TripStatus.onTheWay)).called(1),
   );
 
+  group('double tap', () {
+    late DateTime now;
+
+    setUp(() {
+      now = DateTime(2026, 12, 1, 10);
+      when(() => repository.updateStatus('a', TripStatus.onTheWay))
+          .thenAnswer((_) async => const Ok(StatusChange(bookingId: 'a', status: TripStatus.onTheWay, changed: true)));
+      when(() => repository.updateStatus('a', TripStatus.arrivedAtPickup)).thenAnswer(
+        (_) async => const Ok(StatusChange(bookingId: 'a', status: TripStatus.arrivedAtPickup, changed: true)),
+      );
+    });
+
+    blocTest<DriverTripsBloc, DriverTripsState>(
+      'a second tap right after a step goes through is ignored',
+      build: () => DriverTripsBloc(repository, clock: () => now),
+      act: (bloc) async {
+        await loaded(bloc, [trip('a', TripStatus.driverAssigned)]);
+        bloc.add(const DriverTripAdvanced('a'));
+        await Future<void>.delayed(Duration.zero);
+        now = now.add(const Duration(milliseconds: 300));
+        bloc.add(const DriverTripAdvanced('a'));
+      },
+      verify: (bloc) {
+        verify(() => repository.updateStatus('a', TripStatus.onTheWay)).called(1);
+        verifyNever(() => repository.updateStatus('a', TripStatus.arrivedAtPickup));
+        expect(bloc.state.tripById('a')?.status, TripStatus.onTheWay);
+      },
+    );
+
+    blocTest<DriverTripsBloc, DriverTripsState>(
+      'the next step works once the cooldown is over',
+      build: () => DriverTripsBloc(repository, clock: () => now),
+      act: (bloc) async {
+        await loaded(bloc, [trip('a', TripStatus.driverAssigned)]);
+        bloc.add(const DriverTripAdvanced('a'));
+        await Future<void>.delayed(Duration.zero);
+        now = now.add(const Duration(seconds: 2));
+        bloc.add(const DriverTripAdvanced('a'));
+        await Future<void>.delayed(Duration.zero);
+      },
+      verify: (bloc) {
+        verify(() => repository.updateStatus('a', TripStatus.arrivedAtPickup)).called(1);
+        expect(bloc.state.tripById('a')?.status, TripStatus.arrivedAtPickup);
+      },
+    );
+  });
+
   blocTest<DriverTripsBloc, DriverTripsState>(
     'a rejected status change keeps the old status and reports the error',
     build: () => DriverTripsBloc(repository),

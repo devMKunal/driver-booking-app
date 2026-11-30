@@ -14,8 +14,13 @@ part 'driver_trips_event.dart';
 part 'driver_trips_state.dart';
 
 class DriverTripsBloc extends Bloc<DriverTripsEvent, DriverTripsState> {
-  DriverTripsBloc(this._repository, {this.firstLoadTimeout = const Duration(seconds: 10)})
-    : super(const DriverTripsState()) {
+  DriverTripsBloc(
+    this._repository, {
+    this.firstLoadTimeout = const Duration(seconds: 10),
+    this.tapCooldown = const Duration(seconds: 1),
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now,
+       super(const DriverTripsState()) {
     on<DriverTripsWatchStarted>(_onWatchStarted);
     on<DriverTripsCleared>(_onCleared);
     on<DriverTripsRetried>(_onRetried);
@@ -28,7 +33,15 @@ class DriverTripsBloc extends Bloc<DriverTripsEvent, DriverTripsState> {
   /// failing, so after this long the screen says so.
   final Duration firstLoadTimeout;
 
+  /// After a step goes through, the button already shows the next one. A fast
+  /// second tap would move the trip again (Arrived straight to Start trip), so
+  /// taps on that trip are ignored for this long.
+  final Duration tapCooldown;
+
   final TripsRepository _repository;
+  final DateTime Function() _clock;
+  String? _cooldownTripId;
+  DateTime? _cooldownUntil;
   StreamSubscription<Result<List<DriverTrip>>>? _subscription;
   Timer? _firstLoadTimer;
 
@@ -69,7 +82,7 @@ class DriverTripsBloc extends Bloc<DriverTripsEvent, DriverTripsState> {
   }
 
   Future<void> _onAdvanced(DriverTripAdvanced event, Emitter<DriverTripsState> emit) async {
-    if (state.updatingTripId != null) return;
+    if (state.updatingTripId != null || _coolingDown(event.tripId)) return;
     final trip = state.tripById(event.tripId);
     final next = trip?.nextStatus;
     if (trip == null || next == null) return;
@@ -84,6 +97,8 @@ class DriverTripsBloc extends Bloc<DriverTripsEvent, DriverTripsState> {
     final result = await _repository.updateStatus(trip.id, next);
     switch (result) {
       case Ok(value: final change):
+        _cooldownTripId = trip.id;
+        _cooldownUntil = _clock().add(tapCooldown);
         emit(
           state.copyWith(
             updatingTripId: () => null,
@@ -95,6 +110,11 @@ class DriverTripsBloc extends Bloc<DriverTripsEvent, DriverTripsState> {
       case Err(:final failure):
         emit(state.copyWith(updatingTripId: () => null, actionError: () => failure.message));
     }
+  }
+
+  bool _coolingDown(String tripId) {
+    final until = _cooldownUntil;
+    return tripId == _cooldownTripId && until != null && _clock().isBefore(until);
   }
 
   void _listen(String driverId) {

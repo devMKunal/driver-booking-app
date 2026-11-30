@@ -1,9 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/error/failure.dart';
 import '../../../core/error/firebase_failures.dart';
+import '../../../core/log.dart';
 import '../../../core/result.dart';
 import '../domain/tracked_trip.dart';
 import '../domain/tracking_token.dart';
@@ -39,7 +39,7 @@ class FirebaseTrackingRepository implements TrackingRepository {
         }
         final trip = trackedTripFromDoc(trackingToken, data);
         if (trip.lastLocation case final at?) {
-          debugPrint('[tracking] ${trip.driver?.name ?? 'no driver'} at ${at.lat}, ${at.lng}');
+          devLog('[tracking] ${trip.driver?.name ?? 'no driver'} at ${at.lat}, ${at.lng}');
         }
         yield Ok(trip);
       }

@@ -29,16 +29,18 @@ class _TrackTokenScreenState extends State<TrackTokenScreen> {
     final text = data?.text;
     if (text == null || !mounted) return;
     setState(() {
-      _token.text = normalizeTrackingToken(text);
+      _token.text = extractTrackingToken(text);
       _error = null;
     });
   }
 
   void _submit() {
-    final error = trackingTokenError(_token.text);
+    // Long-press paste skips _paste, so the whole shared message can land here too.
+    final token = extractTrackingToken(_token.text);
+    final error = trackingTokenError(token);
     setState(() => _error = error);
     if (error != null) return;
-    context.push(Routes.track(normalizeTrackingToken(_token.text)));
+    context.push(Routes.track(token));
   }
 
   @override

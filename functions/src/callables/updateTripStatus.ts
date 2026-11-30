@@ -70,7 +70,13 @@ export async function updateTripStatusHandler(req: CallableRequest<unknown>): Pr
       updatedAt: now,
       ...(next === "completed" ? { completedAt: now } : {}),
     });
-    tx.update(trackingCol.doc(booking.trackingToken), { status: next, updatedAt: now });
+    // The token never expires, so once the trip is over it shouldn't keep
+    // showing where the driver was.
+    tx.update(trackingCol.doc(booking.trackingToken), {
+      status: next,
+      updatedAt: now,
+      ...(completing ? { lastLocation: null } : {}),
+    });
 
     let nextBookingId: string | null = null;
     if (completing && !stillHolding) {
