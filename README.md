@@ -3,7 +3,7 @@
 A guest books a driver, the backend assigns a free one, the driver signs in with an OTP and runs the trip while the app sends GPS every 10 s, and the guest watches the car move on a map. One Android Flutter app (guest side and driver side) and a Firebase backend (Auth, Firestore, Cloud Functions in TypeScript).
 
 - Demo video: https://drive.google.com/file/d/1npvrmFIWDX9NkhxIyOqOR65j66ufnmVr/view?usp=sharing
-- APK: https://drive.google.com/file/d/1nQ03B_BesdkN9qI2wYwzGrO-cSwbFJUO/view?usp=sharing
+- APK: https://drive.google.com/file/d/1oDDq5wRpnD36S5beiKgf6i6qJY5aJOLO/view?usp=sharing
 
 ## Try it in 5 minutes
 
