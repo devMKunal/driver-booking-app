@@ -37,6 +37,12 @@ final class DriverPhoneEditRequested extends DriverAuthEvent {
   const DriverPhoneEditRequested();
 }
 
+/// The driver backed out of sign-in. Drops whatever request is still running
+/// so the next visit starts clean.
+final class DriverSignInLeft extends DriverAuthEvent {
+  const DriverSignInLeft();
+}
+
 final class DriverSignOutRequested extends DriverAuthEvent {
   const DriverSignOutRequested();
 }

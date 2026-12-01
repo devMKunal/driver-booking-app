@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:driver_booking/core/error/failure.dart';
 import 'package:driver_booking/core/result.dart';
@@ -92,4 +94,82 @@ void main() {
     act: (bloc) => bloc.add(const DriverAuthCheckRequested()),
     expect: () => [const DriverAuthState(status: DriverAuthStatus.signedIn, driver: ramesh)],
   );
+
+  group('change number', () {
+    const other = '+919999900002';
+
+    setUp(() {
+      when(() => repository.requestCode(phone, resendToken: any(named: 'resendToken')))
+          .thenAnswer((_) async => const Ok(CodeSent(verificationId: 'v1', resendToken: 7)));
+      when(() => repository.requestCode(other, resendToken: any(named: 'resendToken')))
+          .thenAnswer((_) async => const Ok(CodeSent(verificationId: 'v2', resendToken: 8)));
+    });
+
+    Future<void> changeNumberTo(DriverAuthBloc bloc, String number) async {
+      bloc.add(const DriverPhoneSubmitted('9999900001'));
+      await Future<void>.delayed(Duration.zero);
+      bloc.add(const DriverPhoneEditRequested());
+      await Future<void>.delayed(Duration.zero);
+      bloc.add(DriverPhoneSubmitted(number));
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    blocTest<DriverAuthBloc, DriverAuthState>(
+      'the same number again forces a resend, or Firebase never answers',
+      build: () => DriverAuthBloc(repository),
+      seed: () => const DriverAuthState(status: DriverAuthStatus.signedOut),
+      act: (bloc) => changeNumberTo(bloc, '9999900001'),
+      verify: (bloc) {
+        verify(() => repository.requestCode(phone)).called(1);
+        verify(() => repository.requestCode(phone, resendToken: 7)).called(1);
+        expect(bloc.state.status, DriverAuthStatus.codeSent);
+      },
+    );
+
+    blocTest<DriverAuthBloc, DriverAuthState>(
+      'a different number starts a fresh verification',
+      build: () => DriverAuthBloc(repository),
+      seed: () => const DriverAuthState(status: DriverAuthStatus.signedOut),
+      act: (bloc) => changeNumberTo(bloc, '9999900002'),
+      verify: (bloc) {
+        verify(() => repository.requestCode(other)).called(1);
+        expect(bloc.state.verificationId, 'v2');
+      },
+    );
+  });
+
+  group('leaving sign-in', () {
+    late Completer<Result<CodeRequestOutcome>> pending;
+
+    setUp(() {
+      pending = Completer();
+      when(() => repository.requestCode(phone, resendToken: any(named: 'resendToken')))
+          .thenAnswer((_) => pending.future);
+    });
+
+    blocTest<DriverAuthBloc, DriverAuthState>(
+      'drops the running request and ignores its late answer',
+      build: () => DriverAuthBloc(repository),
+      seed: () => const DriverAuthState(status: DriverAuthStatus.signedOut),
+      act: (bloc) async {
+        bloc.add(const DriverPhoneSubmitted('9999900001'));
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const DriverSignInLeft());
+        await Future<void>.delayed(Duration.zero);
+        pending.complete(const Ok(CodeSent(verificationId: 'late')));
+      },
+      expect: () => [
+        const DriverAuthState(status: DriverAuthStatus.signedOut, busy: true, phone: phone),
+        const DriverAuthState(status: DriverAuthStatus.signedOut),
+      ],
+    );
+
+    blocTest<DriverAuthBloc, DriverAuthState>(
+      'keeps a signed in driver signed in',
+      build: () => DriverAuthBloc(repository),
+      seed: () => const DriverAuthState(status: DriverAuthStatus.signedIn, driver: ramesh),
+      act: (bloc) => bloc.add(const DriverSignInLeft()),
+      expect: () => <DriverAuthState>[],
+    );
+  });
 }

@@ -19,16 +19,21 @@ class DriverSignInScreen extends StatefulWidget {
 class _DriverSignInScreenState extends State<DriverSignInScreen> {
   final _phone = TextEditingController();
   final _code = TextEditingController();
+  late final DriverAuthBloc _auth;
 
   @override
   void initState() {
     super.initState();
-    final phone = context.read<DriverAuthBloc>().state.phone;
+    _auth = context.read<DriverAuthBloc>();
+    final phone = _auth.state.phone;
     if (phone != null) _phone.text = phone.replaceFirst('+91', '');
   }
 
   @override
   void dispose() {
+    // The bloc is app-wide, so without this a half done sign-in is still
+    // spinning when the driver comes back from the role screen.
+    _auth.add(const DriverSignInLeft());
     _phone.dispose();
     _code.dispose();
     super.dispose();

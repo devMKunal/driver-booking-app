@@ -35,4 +35,10 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.byType(TextField), findsOneWidget);
   });
+
+  testWidgets('tells the bloc when the driver leaves the screen', (tester) async {
+    await pump(tester, const DriverAuthState(status: DriverAuthStatus.signedOut, busy: true));
+    await tester.pumpWidget(const SizedBox());
+    verify(() => auth.add(const DriverSignInLeft())).called(1);
+  });
 }

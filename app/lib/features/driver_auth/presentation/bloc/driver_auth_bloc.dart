@@ -16,12 +16,24 @@ class DriverAuthBloc extends Bloc<DriverAuthEvent, DriverAuthState> {
     on<DriverCodeSubmitted>(_onCodeSubmitted);
     on<DriverCodeResendRequested>(_onResendRequested);
     on<DriverPhoneEditRequested>(_onPhoneEditRequested);
+    on<DriverSignInLeft>(_onSignInLeft);
     on<DriverSignOutRequested>(_onSignOutRequested);
   }
 
   final DriverAuthRepository _repository;
 
   static final _code = RegExp(r'^\d{6}$');
+
+  // This bloc lives as long as the app, so a sign-in the driver walked away
+  // from can still finish later. Every request remembers the attempt it
+  // started in and drops its result if the driver left since then.
+  int _attempt = 0;
+
+  // Firebase won't send a second code to the same number inside the verify
+  // timeout unless it gets the resend token, and it never calls codeSent
+  // either. That's the spinner after "Change number" with the same number.
+  // Kept outside the state so it survives Change number and leaving the screen.
+  ({String phone, int? token})? _lastCode;
 
   Future<void> _onCheckRequested(DriverAuthCheckRequested event, Emitter<DriverAuthState> emit) async {
     final driver = await _repository.currentDriver();
@@ -40,7 +52,8 @@ class DriverAuthBloc extends Bloc<DriverAuthEvent, DriverAuthState> {
       return;
     }
     emit(DriverAuthState(status: DriverAuthStatus.signedOut, busy: true, phone: phone));
-    await _requestCode(phone, null, emit);
+    final last = _lastCode;
+    await _requestCode(phone, last?.phone == phone ? last?.token : null, emit);
   }
 
   Future<void> _onResendRequested(DriverCodeResendRequested event, Emitter<DriverAuthState> emit) async {
@@ -51,9 +64,12 @@ class DriverAuthBloc extends Bloc<DriverAuthEvent, DriverAuthState> {
   }
 
   Future<void> _requestCode(String phone, int? resendToken, Emitter<DriverAuthState> emit) async {
+    final attempt = _attempt;
     final result = await _repository.requestCode(phone, resendToken: resendToken);
+    if (attempt != _attempt) return;
     switch (result) {
       case Ok(value: CodeSent(:final verificationId, :final resendToken)):
+        _lastCode = (phone: phone, token: resendToken ?? _lastCode?.token);
         emit(
           state.copyWith(
             status: DriverAuthStatus.codeSent,
@@ -78,7 +94,9 @@ class DriverAuthBloc extends Bloc<DriverAuthEvent, DriverAuthState> {
       return;
     }
     emit(state.copyWith(busy: true));
+    final attempt = _attempt;
     final result = await _repository.confirmCode(verificationId: verificationId, code: code);
+    if (attempt != _attempt) return;
     switch (result) {
       case Ok():
         await _link(emit);
@@ -88,7 +106,9 @@ class DriverAuthBloc extends Bloc<DriverAuthEvent, DriverAuthState> {
   }
 
   Future<void> _link(Emitter<DriverAuthState> emit) async {
+    final attempt = _attempt;
     final result = await _repository.linkDriver();
+    if (attempt != _attempt) return;
     switch (result) {
       case Ok(value: final driver):
         emit(DriverAuthState(status: DriverAuthStatus.signedIn, phone: state.phone, driver: driver));
@@ -101,6 +121,12 @@ class DriverAuthBloc extends Bloc<DriverAuthEvent, DriverAuthState> {
   void _onPhoneEditRequested(DriverPhoneEditRequested event, Emitter<DriverAuthState> emit) {
     if (state.busy) return;
     emit(DriverAuthState(status: DriverAuthStatus.signedOut, phone: state.phone));
+  }
+
+  void _onSignInLeft(DriverSignInLeft event, Emitter<DriverAuthState> emit) {
+    if (state.isSignedIn || state.status == DriverAuthStatus.checking) return;
+    _attempt++;
+    emit(const DriverAuthState(status: DriverAuthStatus.signedOut));
   }
 
   Future<void> _onSignOutRequested(DriverSignOutRequested event, Emitter<DriverAuthState> emit) async {
